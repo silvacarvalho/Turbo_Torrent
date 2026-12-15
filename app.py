@@ -23,6 +23,7 @@ warnings.filterwarnings("ignore", category=DeprecationWarning)
 import webview  # noqa: E402
 
 import busca  # noqa: E402
+import metadados  # noqa: E402
 from engine import Engine  # noqa: E402
 
 UI = Path(__file__).resolve().parent / "ui" / "index.html"
@@ -195,6 +196,10 @@ class Api:
     @seguro
     def buscar_online(self, termo, categoria="tudo"):
         return busca.buscar(termo, categoria)
+
+    @seguro
+    def metadados_online(self, obras, categoria="tudo"):
+        return metadados.obter(obras, categoria)
 
     @seguro
     def abrir_link(self, url):

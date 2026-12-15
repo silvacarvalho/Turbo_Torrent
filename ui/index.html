@@ -370,6 +370,42 @@ dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
 .w-melhor { color: var(--faint); }
 #wLista.recarregando { opacity: .55; transition: opacity .2s; }
 .w-spin.mini { width: 14px; height: 14px; border-width: 2px; margin: 0; }
+/* gênero e classificação indicativa (segunda linha de filtros) */
+.w-filtros2[hidden] { display: none; }
+.w-filtros:has(+ .w-filtros2:not([hidden])) { border-bottom: 0; padding-bottom: 2px; }
+.w-rot { font-size: 12px; font-weight: 600; color: var(--faint); }
+.w-pop-wrap { position: relative; }
+#wGenero svg.i { width: 13px; height: 13px; transform: rotate(90deg); margin-right: -3px; }
+.w-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 240px; max-height: 360px; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 5px; display: none; }
+.w-pop.show { display: block; }
+.w-pop button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 9px; border: 0; background: none; border-radius: 7px; cursor: pointer; text-align: left; }
+.w-pop button:hover { background: var(--hover); }
+.w-pop .caixa { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--faint); display: grid; place-items: center; flex: none; }
+.w-pop .caixa svg.i { width: 12px; height: 12px; stroke-width: 3; visibility: hidden; }
+.w-pop button.on .caixa { background: var(--accent); border-color: var(--accent); color: #fff; }
+.w-pop button.on .caixa svg.i { visibility: visible; }
+.w-pop .n { margin-left: auto; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.w-pop hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+.w-pop .vazio { padding: 8px 10px; color: var(--faint); font-size: 12.5px; }
+.w-meta-st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--faint); margin-left: 4px; }
+/* selos da classificação indicativa, nas cores oficiais; contorno = estimada pela classificação americana */
+.w-ci { --c: #888; display: inline-grid; place-items: center; min-width: 22px; height: 19px; padding: 0 4px; border: 0; border-radius: 5px;
+  font-size: 11px; font-weight: 800; line-height: 1; color: #fff; background: var(--c); flex: none; cursor: help; }
+.w-ci.est { background: transparent; color: var(--c); box-shadow: inset 0 0 0 1.5px var(--c); }
+.c-L { --c: #0c9447; } .c-10 { --c: #0f7dc2; } .c-12 { --c: #d9a400; } .c-14 { --c: #e67824; } .c-16 { --c: #db2827; } .c-18 { --c: #1d1815; }
+.w-ci.c-12:not(.est) { color: #1d1815; }
+:root:not([data-theme="light"]) .w-ci.c-18 { box-shadow: inset 0 0 0 1px rgba(255,255,255,.45); }
+:root:not([data-theme="light"]) .w-ci.c-18.est { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--text); }
+.w-idades { display: inline-flex; align-items: center; gap: 5px; }
+.w-idades .w-ci { height: 26px; min-width: 30px; font-size: 12px; cursor: pointer; }
+.w-idades .w-ci:not(.on) { background: transparent; color: var(--c); box-shadow: inset 0 0 0 1.5px var(--c); opacity: .75; }
+:root:not([data-theme="light"]) .w-idades .w-ci.c-18:not(.on) { color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--muted); }
+:root:not([data-theme="light"]) .w-idades .w-ci.c-18.on { background: #eef0f5; color: #1d1815; box-shadow: none; }
+.w-idades .w-ci:hover { opacity: 1; }
+.w-idades .chip { margin-left: 3px; }
+.w-gen { font-size: 11.5px; color: var(--muted); flex: none; }
+.w-gen + .tag, .w-gen + .w-origem { margin-left: 2px; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
@@ -532,6 +568,22 @@ dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
     <span class="sep"></span>
     <button class="chip" id="wPt" title="Só resultados dublados, legendados ou marcados como PT-BR">Português</button>
     <button class="chip" id="wSeeds" title="Esconder torrents sem ninguém compartilhando (não baixam)">Com seeds</button>
+  </div>
+  <div class="w-filtros w-filtros2" id="wFiltros2" hidden>
+    <span class="w-rot">Gênero</span>
+    <div class="w-pop-wrap">
+      <button class="chip" id="wGenero" title="Mostrar só títulos destes gêneros"><span>Todos</span><svg class="i"><use href="#i-chev"/></svg></button>
+      <div class="w-pop" id="wGenPop"></div>
+    </div>
+    <span class="sep"></span>
+    <span class="w-rot" title="Classificação indicativa: idade a partir da qual o título é recomendado">Classificação</span>
+    <div class="w-idades" id="wIdades">
+      <button class="w-ci c-L" data-c="L">L</button><button class="w-ci c-10" data-c="10">10</button>
+      <button class="w-ci c-12" data-c="12">12</button><button class="w-ci c-14" data-c="14">14</button>
+      <button class="w-ci c-16" data-c="16">16</button><button class="w-ci c-18" data-c="18">18</button>
+      <button class="chip" data-c="?" title="Títulos sem classificação conhecida (a maioria das séries e animes)">Sem classificação</button>
+    </div>
+    <span class="w-meta-st" id="wMetaSt"></span>
   </div>
   <div class="w-status" id="wStatus"></div>
   <div class="wcols" id="wCols">
@@ -1658,7 +1710,10 @@ const ORDEM_Q = ["4K", "1080p", "720p", "SD", "CAM"];
 const W = { cat: "tudo", termo: "", res: null, carregando: false, seq: 0, porHash: new Map(), timer: 0,
   ordem: { campo: "seeds", dir: -1 }, qual: new Set(), pt: false, comSeeds: false,
   agrupar: (() => { try { return localStorage.getItem("buscaAgrupar") !== "0"; } catch (e) { return true; } })(),
-  abertos: new Map() };  // chave da linha -> aberta? (vale só para a busca atual)
+  abertos: new Map(),    // chave da linha -> aberta? (vale só para a busca atual)
+  // gênero e classificação de cada obra (metadados.py): obra_id -> info, ou null se o catálogo não tem
+  meta: new Map(), metaPedidas: new Set(), metaPend: 0, metaErro: false,
+  generos: new Set(), idades: new Set() };
 
 function mostrarVista(v) {
   vista = v;
@@ -1700,6 +1755,26 @@ async function buscarOnline(auto = false) {
   W.porHash = new Map((r ? r.resultados : []).map(x => [x.hash, x]));
   if (nova) { W.abertos.clear(); $("#wLista").scrollTop = 0; }
   renderBusca();
+  if (r && !r.falhou) carregarMeta(r);
+}
+
+// gênero e classificação chegam depois dos resultados (consulta catálogos abertos, de 60 em 60 obras)
+const CAT_COM_META = ["tudo", "filme", "serie", "anime"];
+const usaMeta = () => !!(W.res && CAT_COM_META.includes(W.res.categoria));
+async function carregarMeta(r) {
+  if (!CAT_COM_META.includes(r.categoria)) return;
+  const faltam = (r.obras || []).filter(o => !W.meta.has(o.id) && !W.metaPedidas.has(o.id)).slice(0, 60);
+  if (!faltam.length) return;
+  faltam.forEach(o => W.metaPedidas.add(o.id));
+  W.metaPend++;
+  if (W.res === r) renderFiltrosMeta();
+  const m = await chamarSilencioso("metadados_online", faltam, r.categoria);
+  W.metaPend--;
+  faltam.forEach(o => W.metaPedidas.delete(o.id));
+  const novas = m ? Object.entries(m.obras || {}) : [];
+  novas.forEach(([id, info]) => W.meta.set(id, info));
+  W.metaErro = !m || (!novas.length && !!m.erro);
+  if (W.res === r) { renderBusca(); if (novas.length) carregarMeta(r); }   // próxima leva
 }
 $("#wBuscar").onclick = () => buscarOnline();
 $("#wq").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); buscarOnline(); } });
@@ -1728,6 +1803,21 @@ $$(".w-filtros .chip[data-q]").forEach(b => b.onclick = () => {
 });
 $("#wPt").onclick = () => { W.pt = !W.pt; $("#wPt").classList.toggle("on", W.pt); renderBusca(); };
 $("#wSeeds").onclick = () => { W.comSeeds = !W.comSeeds; $("#wSeeds").classList.toggle("on", W.comSeeds); renderBusca(); };
+$("#wGenero").onclick = () => { if ($("#wGenPop").classList.toggle("show")) renderGenPop(); };
+$("#wGenPop").onclick = e => {
+  const b = e.target.closest("button[data-g]"); if (!b) return;
+  const g = b.dataset.g;
+  if (!g) W.generos.clear(); else W.generos.has(g) ? W.generos.delete(g) : W.generos.add(g);
+  renderBusca();
+};
+// clique fora fecha a lista (o botão clicado dentro dela já foi redesenhado: não está mais na página)
+addEventListener("click", e => { if (e.target.isConnected && !e.target.closest(".w-pop-wrap")) $("#wGenPop").classList.remove("show"); });
+addEventListener("keydown", e => { if (e.key === "Escape") $("#wGenPop").classList.remove("show"); });
+$("#wIdades").onclick = e => {
+  const b = e.target.closest("[data-c]"); if (!b) return;
+  const c = b.dataset.c; W.idades.has(c) ? W.idades.delete(c) : W.idades.add(c);
+  renderBusca();
+};
 $("#wCols").onclick = e => {
   const s = e.target.closest("[data-s]"); if (!s) return;
   const c = s.dataset.s;
@@ -1740,8 +1830,77 @@ function resultadosVisiveis() {
   const { campo, dir } = W.ordem;
   const v = x => campo === "nome" ? x.nome.toLowerCase() : (x[campo] || 0);
   return W.res.resultados
-    .filter(x => (!W.qual.size || W.qual.has(x.qualidade)) && (!W.pt || x.pt) && (!W.comSeeds || x.seeds > 0))
+    .filter(x => (!W.qual.size || W.qual.has(x.qualidade)) && (!W.pt || x.pt) && (!W.comSeeds || x.seeds > 0) && passaMeta(x))
     .sort((a, b) => { const p = v(a), q = v(b); return ((p < q ? -1 : p > q ? 1 : 0) * dir) || (b.seeds - a.seeds); });
+}
+
+// ---------- gênero e classificação indicativa ----------
+const CI_DESC = { L: "Livre para todos os públicos", 10: "Não recomendado para menores de 10 anos",
+  12: "Não recomendado para menores de 12 anos", 14: "Não recomendado para menores de 14 anos",
+  16: "Não recomendado para menores de 16 anos", 18: "Não recomendado para menores de 18 anos" };
+const infoObra = x => usaMeta() ? W.meta.get(x.grupo.obra_id) : null;
+
+// títulos sem a informação somem quando o filtro correspondente está ligado
+// (a classificação "?" = "Sem classificação" os traz de volta)
+function passaMeta(x) {
+  if (!usaMeta() || (!W.generos.size && !W.idades.size)) return true;
+  const i = W.meta.get(x.grupo.obra_id);
+  if (W.generos.size && !(i && i.generos.some(g => W.generos.has(g)))) return false;
+  return !W.idades.size || W.idades.has((i && i.classificacao) || "?");
+}
+
+function seloCI(i) {
+  if (!i || !i.classificacao) return "";
+  const c = i.classificacao;
+  const dica = `${CI_DESC[c]}\n${i.origem}${i.nome ? `\n${i.nome}${i.ano ? ` (${i.ano})` : ""}` : ""}`;
+  return `<span class="w-ci c-${c}${i.estimada ? " est" : ""}" title="${esc(dica)}">${c}</span>`;
+}
+const textoGeneros = i => i && i.generos.length
+  ? `<span class="w-gen" title="${esc(i.generos.join(", "))}">${esc(i.generos.slice(0, 3).join(" · "))}</span>` : "";
+
+// gêneros das obras da busca atual, com quantos títulos cada um tem
+function contarGeneros() {
+  const cont = new Map(), vistas = new Set();
+  for (const x of W.res ? W.res.resultados : []) {
+    const id = x.grupo.obra_id;
+    if (vistas.has(id)) continue;
+    vistas.add(id);
+    const i = W.meta.get(id);
+    if (i) i.generos.forEach(g => cont.set(g, (cont.get(g) || 0) + 1));
+  }
+  W.generos.forEach(g => cont.has(g) || cont.set(g, 0));
+  return [...cont].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt-BR"));
+}
+
+function renderGenPop() {
+  const lista = contarGeneros();
+  $("#wGenPop").innerHTML = (lista.length
+    ? lista.map(([g, n]) => `<button data-g="${esc(g)}" class="${W.generos.has(g) ? "on" : ""}"><span class="caixa">${icon("check")}</span>${esc(g)}<span class="n" title="${plural(n, "título", "títulos")}">${n}</span></button>`).join("")
+    : `<div class="vazio">${W.metaPend ? "Buscando os gêneros…" : "Nenhum gênero conhecido nestes resultados"}</div>`)
+    + (W.generos.size ? `<hr><button data-g=""><span class="caixa" style="visibility:hidden"></span>Mostrar todos os gêneros</button>` : "");
+}
+
+function renderFiltrosMeta() {
+  const mostra = usaMeta() && W.res.resultados.length > 0;
+  $("#wFiltros2").hidden = !mostra;
+  if (!mostra) { $("#wGenPop").classList.remove("show"); return; }
+  const gs = [...W.generos];
+  $("#wGenero span").textContent = !gs.length ? "Todos" : gs.length === 1 ? gs[0] : `${gs[0]} +${gs.length - 1}`;
+  $("#wGenero").classList.toggle("on", gs.length > 0);
+  $$("#wIdades [data-c]").forEach(b => {
+    b.classList.toggle("on", W.idades.has(b.dataset.c));
+    if (CI_DESC[b.dataset.c]) b.title = CI_DESC[b.dataset.c];
+  });
+  if ($("#wGenPop").classList.contains("show")) renderGenPop();
+
+  const ids = new Set(W.res.resultados.map(x => x.grupo.obra_id));
+  let gen = 0, ci = 0;
+  ids.forEach(id => { const i = W.meta.get(id); if (i) { gen += i.generos.length > 0; ci += !!i.classificacao; } });
+  let st = "";
+  if (W.metaPend) st = `<span class="w-spin mini"></span>Buscando gênero e classificação…`;
+  else if (W.metaErro && !gen) st = "Gênero e classificação indisponíveis agora (sem conexão com o catálogo)";
+  else if (gen || ci) st = `<span title="Gênero: catálogo Cinemeta (dados do IMDb) e YTS · Classificação indicativa: Wikidata (ClassInd); com contorno = estimada pela classificação americana">Gênero conhecido em ${gen} de ${plural(ids.size, "título", "títulos")} · classificação em ${ci}</span>`;
+  $("#wMetaSt").innerHTML = st;
 }
 
 const botaoBaixar = (naLista, dica) => naLista
@@ -1773,9 +1932,10 @@ function linhaBusca(x, naLista, nivel = 0) {
   x.idiomas.forEach(i => tags.push(`<span class="tag pt">${esc(i)}</span>`));
   x.extras.forEach(i => tags.push(`<span class="tag">${esc(i)}</span>`));
   if (!nivel && x.categoria && x.categoria !== "outro") tags.push(`<span class="tag">${esc(CAT_ROTULO[x.categoria] || x.categoria)}</span>`);
+  const info = nivel ? null : infoObra(x);
   return `<div class="wrow${x.seeds ? "" : " morto"}${nivel ? ` sub n${nivel}` : ""}" data-h="${esc(x.hash)}">
     <div class="w-cel-nome" style="min-width:0"><div class="nome" title="${esc(x.nome)}">${esc(x.nome)}</div>
-      <div class="w-tags">${tags.join("")}<span class="w-origem">${esc(x.fontes.join(" · "))}</span></div></div>
+      <div class="w-tags">${seloCI(info)}${textoGeneros(info)}${tags.join("")}<span class="w-origem">${esc(x.fontes.join(" · "))}</span></div></div>
     ${celulasBusca(x, naLista.has(x.hash))}</div>`;
 }
 
@@ -1820,7 +1980,8 @@ function montarGrupos(itens) {
 const aberto = (k, padrao) => W.abertos.has(k) ? W.abertos.get(k) : padrao;
 
 // linha de um grupo (filme, temporada ou episódio): resumo + botão Baixar da melhor versão
-function linhaGrupo(rotulo, chave, vs, melhor, nivel, naLista, abrir) {
+// info: gênero/classificação da obra (só nas linhas de primeiro nível)
+function linhaGrupo(rotulo, chave, vs, melhor, nivel, naLista, abrir, info = null) {
   const varias = vs.length > 1;
   const tags = ORDEM_Q.filter(q => vs.some(x => x.qualidade === q)).map(tagQual);
   [...new Set(vs.flatMap(x => x.idiomas))].forEach(i => tags.push(`<span class="tag pt">${esc(i)}</span>`));
@@ -1830,7 +1991,7 @@ function linhaGrupo(rotulo, chave, vs, melhor, nivel, naLista, abrir) {
   return `<div class="wrow wgrupo${melhor.seeds ? "" : " morto"}${nivel ? ` n${nivel}` : ""}${varias && abrir ? " aberto" : ""}" data-h="${esc(melhor.hash)}"${varias ? ` data-k="${esc(chave)}"` : ""}>
     <div class="w-nome"><span class="w-seta${varias ? "" : " vazio"}">${icon("chev")}</span>
       <div><div class="nome" title="${esc(rotulo)}">${esc(rotulo)}${varias ? `<span class="w-qtd">${plural(vs.length, "versão", "versões")}</span>` : ""}</div>
-      <div class="w-tags">${tags.join("")}<span class="w-origem w-melhor" title="${esc(melhor.nome)}">${resumo}</span></div></div></div>
+      <div class="w-tags">${seloCI(info)}${textoGeneros(info)}${tags.join("")}<span class="w-origem w-melhor" title="${esc(melhor.nome)}">${resumo}</span></div></div></div>
     ${celulasBusca(melhor, temNaLista, varias ? `Baixar a versão com mais seeds: ${melhor.nome}` : "")}</div>`;
 }
 
@@ -1839,10 +2000,11 @@ function linhaObra(e, abrir) {
   const temps = new Set(o.lista.filter(p => p.secao && p.secao !== "Episódios" && p.secao !== "Outros").map(p => p.secao)).size;
   const resumo = [temps ? plural(temps, "temporada", "temporadas") : plural(o.lista.length, "parte", "partes"),
                   plural(e.versoes.length, "link", "links")].join(" · ");
+  const info = infoObra(e.melhor);
   return `<div class="wrow wobra${abrir ? " aberto" : ""}" data-k="${esc("o:" + o.id)}">
     <div class="w-nome"><span class="w-seta">${icon("chev")}</span>
       <div><div class="nome" title="${esc(o.titulo)}">${esc(o.titulo)}</div>
-      <div class="w-tags"><span class="tag">Série</span>${esc(resumo)}</div></div></div>
+      <div class="w-tags">${seloCI(info)}<span class="tag">Série</span>${textoGeneros(info)}${esc(resumo)}</div></div></div>
     <div class="cell r num"></div>
     <div class="cell r num ${classeSeeds(e.melhor.seeds)}" title="Seeds da versão mais popular">${e.melhor.seeds.toLocaleString("pt-BR")}</div>
     <div class="cell r num c-wpeers"></div><div class="cell r num c-wdata"></div><div class="w-acoes"></div></div>`;
@@ -1857,7 +2019,7 @@ function htmlAgrupado(entradas, naLista) {
     if (e.tipo === "grupo") {
       if (e.versoes.length === 1) { h.push(linhaBusca(e.melhor, naLista)); return; }
       const ab = aberto(e.p.chave, false);
-      h.push(linhaGrupo(e.titulo, e.p.chave, e.versoes, e.melhor, 0, naLista, ab));
+      h.push(linhaGrupo(e.titulo, e.p.chave, e.versoes, e.melhor, 0, naLista, ab, infoObra(e.melhor)));
       if (ab) h.push(linhasVersoes(e.versoes, 1, naLista));
       return;
     }
@@ -1887,6 +2049,7 @@ function renderBusca() {
   const r = W.res, itens = resultadosVisiveis();
   const entradas = W.agrupar && itens.length ? montarGrupos(itens) : null;
   $$("#wCols span[data-s]").forEach(s => s.classList.toggle("sorted", s.dataset.s === W.ordem.campo));
+  renderFiltrosMeta();
 
   let st = "";
   if (W.carregando) st = `<span class="w-spin mini"></span>Pesquisando “${esc(W.termo)}”…`;
@@ -1916,7 +2079,8 @@ function renderBusca() {
   else if (!r.resultados.length) msg = `<div class="big">${icon("search")}</div><h3>Nada encontrado para “${esc(r.termo)}”</h3>
     <p>Confira a ortografia, use menos palavras, tente o título original em inglês ou a categoria “Tudo”.</p>`;
   else if (!itens.length) msg = `<div class="big">${icon("search")}</div><h3>Nenhum resultado com esses filtros</h3>
-    <p>Os ${r.resultados.length} resultados encontrados foram escondidos pelos filtros de qualidade, idioma ou seeds.</p>`;
+    <p>Os ${r.resultados.length} resultados encontrados foram escondidos pelos filtros de qualidade, idioma, seeds, gênero ou classificação.
+      ${W.generos.size || W.idades.size ? "Títulos sem gênero ou classificação conhecida também ficam ocultos por esses dois filtros." : ""}</p>`;
 
   const vazio = $("#wVazio"), lista = $("#wLista");
   vazio.innerHTML = msg;

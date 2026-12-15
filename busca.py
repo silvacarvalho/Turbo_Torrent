@@ -5,7 +5,9 @@ Consulta várias fontes públicas ao mesmo tempo, junta os resultados repetidos
 (mesmo info-hash), descarta o que não corresponde ao termo buscado e devolve a
 lista pronta para a interface: link magnet, seeds, tamanho, qualidade e idioma.
 Cada resultado também traz "grupo" (obra + temporada/episódio, lidos do nome),
-que a interface usa para juntar as várias versões do mesmo filme ou episódio.
+que a interface usa para juntar as várias versões do mesmo filme ou episódio,
+e a resposta traz "obras", o resumo de cada obra para buscar gênero e
+classificação indicativa (metadados.py).
 
 Fontes (nenhuma exige cadastro ou chave):
   Knaben        meta-busca que indexa Pirate Bay, 1337x, Nyaa, YTS e outros
@@ -249,7 +251,7 @@ def _int(v) -> int:
 
 
 def _item(*, ih, nome, tamanho=0, seeds=0, peers=0, data=0, categoria=None,
-          origem="", via="", trackers=(), pagina="") -> dict:
+          origem="", via="", trackers=(), pagina="", imdb="") -> dict:
     nome = html.unescape(nome)   # alguns sites mandam "&ndash;", "&amp;"
     n = _norm(nome)
     cat = categoria
@@ -274,6 +276,7 @@ def _item(*, ih, nome, tamanho=0, seeds=0, peers=0, data=0, categoria=None,
         "_adulto": cat == "adulto" or bool(RE_ADULTO.search(n)),
         "_via": {via},
         "_trackers": list(trackers),
+        "_imdb": imdb if re.fullmatch(r"tt\d{5,10}", str(imdb or "")) else "",
     }
 
 
@@ -446,8 +449,12 @@ def _parte(a: dict) -> dict:
     return {"id": "O", "rotulo": "Outros", "longa": "Outros", "secao": "Outros", "ordem": [4]}
 
 
-def _agrupar(itens: list[dict]) -> None:
-    """Preenche it["grupo"]: a obra (filme/série) e a parte (temporada/episódio) de cada torrent."""
+def _agrupar(itens: list[dict]) -> list[dict]:
+    """Preenche it["grupo"]: a obra (filme/série) e a parte (temporada/episódio) de cada torrent.
+
+    Devolve o resumo de cada obra (título, ano, títulos alternativos, código IMDb quando
+    alguma fonte informa), da mais popular para a menos, para buscar gênero e
+    classificação indicativa (metadados.py)."""
     analises = [_analisar(it["nome"], it["categoria"]) for it in itens]
 
     # "[Grupo] One Piece 1180": se a obra "One Piece" existe, o número final é o episódio
@@ -494,17 +501,41 @@ def _agrupar(itens: list[dict]) -> None:
         nota = (not RE_CJK.search(t), t != t.upper() and t != t.lower(), it["seeds"])
         if r not in melhor or nota > melhor[r][0]:
             melhor[r] = (nota, a)
+    resumo: dict[str, dict] = {}
     for it, a, k in zip(itens, analises, obras):
         r = raiz(k)
         titulo = melhor[r][1]["titulo"]
         if titulo == titulo.upper() or titulo == titulo.lower():
             titulo = string.capwords(titulo)
         ano = r.split("|")[2] if r.startswith("f|") else ""
+        o = resumo.get(r)
+        if o is None:
+            o = resumo[r] = {"id": r, "titulo": titulo, "ano": int(ano) if ano else None, "serie": a["serie"],
+                             "seeds": 0, "_titulos": {}, "_anos": {}, "_imdb": {}, "_anime": 0, "_n": 0}
+        o["seeds"] = max(o["seeds"], it["seeds"])
+        o["_n"] += 1
+        o["_anime"] += it["categoria"] == "anime"
+        o["_titulos"].setdefault(a["chave"], a["titulo"])
+        if a["ano"]:
+            o["_anos"][a["ano"]] = o["_anos"].get(a["ano"], 0) + 1
+        if it.get("_imdb"):
+            o["_imdb"][it["_imdb"]] = o["_imdb"].get(it["_imdb"], 0) + 1
         if ano:
             titulo += f" ({ano})"
         p = _parte(a) if a["serie"] else {"id": "", "rotulo": titulo, "longa": titulo, "secao": None, "ordem": [0]}
         it["grupo"] = {"obra_id": r, "obra": titulo, "serie": a["serie"], "parte_id": p["id"],
                        "parte": p["rotulo"], "parte_longa": p["longa"], "secao": p["secao"], "ordem": p["ordem"]}
+
+    mais_comum = (lambda d: max(d, key=d.get) if d else None)
+    for o in resumo.values():
+        principal = _chave(o["titulo"])
+        o["apelidos"] = [t for ch, t in o.pop("_titulos").items() if ch != principal and _legivel(t)][:3]
+        anos = o.pop("_anos")
+        if o["serie"]:   # ano de estreia, quando o nome traz ("Breaking Bad (2008) S01")
+            o["ano"] = mais_comum(anos)
+        o["imdb"] = mais_comum(o.pop("_imdb")) or ""
+        o["anime"] = o.pop("_anime") * 2 > o.pop("_n")
+    return sorted(resumo.values(), key=lambda o: -o["seeds"])
 
 
 # --------------------------------------------------------------------------- #
@@ -630,7 +661,7 @@ def fonte_yts(termo: str, categoria: str):
             nome = titulo + "".join(f" [{p}]" for p in partes if p) + " [YTS]"
             itens.append(_item(ih=ih, nome=nome, tamanho=t.get("size_bytes"), seeds=t.get("seeds"),
                                peers=t.get("peers"), data=t.get("date_uploaded_unix"), categoria="filme",
-                               origem="YTS", via="YTS", pagina=m.get("url") or ""))
+                               origem="YTS", via="YTS", pagina=m.get("url") or "", imdb=m.get("imdb_code")))
     return itens
 
 
@@ -670,6 +701,7 @@ def _unir(listas: list[list[dict]]) -> list[dict]:
             atual["_via"] |= it["_via"]
             atual["_trackers"] += [t for t in it["_trackers"] if t not in atual["_trackers"]]
             atual["_adulto"] = atual["_adulto"] or it["_adulto"]
+            atual["_imdb"] = atual["_imdb"] or it["_imdb"]
     return list(por_hash.values())
 
 
@@ -718,7 +750,7 @@ def buscar(termo: str, categoria: str = "tudo") -> dict:
 
     itens.sort(key=lambda it: (it["seeds"], it["peers"], it["data"]), reverse=True)
     itens = itens[:MAX_RESULTADOS]
-    _agrupar(itens)
+    obras = _agrupar(itens)
 
     contagem: dict[str, int] = {}
     for it in itens:
@@ -735,6 +767,7 @@ def buscar(termo: str, categoria: str = "tudo") -> dict:
         "termo": termo,
         "categoria": categoria,
         "resultados": itens,
+        "obras": obras,
         "fontes": status,
         "parcial": not all("ms" in s or s.get("ignorada") for s in status),
         "falhou": not any("ms" in s for s in status),
