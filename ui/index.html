@@ -1,0 +1,1560 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TurboTorrent</title>
+<style>
+:root {
+  --bg: #0b0d12; --panel: #11141b; --panel2: #171b25; --hover: #1c2130; --line: #232838;
+  --text: #e7eaf3; --muted: #8b94a9; --faint: #5b6378;
+  --accent: #5b8cff; --accent-soft: rgba(91,140,255,.14);
+  --ok: #2fcb7a; --ok-soft: rgba(47,203,122,.14);
+  --warn: #f2a93b; --warn-soft: rgba(242,169,59,.14);
+  --err: #f0555a; --err-soft: rgba(240,85,90,.14);
+  --purple: #a88bfa; --purple-soft: rgba(168,139,250,.14);
+  --cyan: #2cc8e0; --cyan-soft: rgba(44,200,224,.14);
+  --gray-soft: rgba(139,148,169,.14);
+  --shadow: 0 12px 40px rgba(0,0,0,.45);
+  --radius: 10px;
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f3f5f9; --panel: #ffffff; --panel2: #f6f8fb; --hover: #eef2f8; --line: #e2e6ee;
+  --text: #151a26; --muted: #5c667b; --faint: #98a1b3;
+  --accent: #3b6cf0; --accent-soft: rgba(59,108,240,.10);
+  --ok: #17a35e; --ok-soft: rgba(23,163,94,.11);
+  --warn: #c97d0c; --warn-soft: rgba(201,125,12,.11);
+  --err: #d93a40; --err-soft: rgba(217,58,64,.10);
+  --purple: #7c5ce6; --purple-soft: rgba(124,92,230,.11);
+  --cyan: #0e93ab; --cyan-soft: rgba(14,147,171,.11);
+  --gray-soft: rgba(92,102,123,.10);
+  --shadow: 0 12px 40px rgba(20,30,60,.16);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 13.5px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  display: flex; overflow: hidden; user-select: none;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- Sidebar ---------- */
+aside {
+  width: 232px; flex: none; background: var(--panel); border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; padding: 18px 12px 14px;
+}
+.logo { display: flex; align-items: center; gap: 10px; padding: 0 8px 18px; font-weight: 700; font-size: 16px; letter-spacing: -.2px; }
+.logo .mark { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--accent), var(--purple)); color: #fff; }
+.logo .mark svg { width: 17px; height: 17px; fill: #fff; stroke: none; }
+.nav-title { font-size: 11px; text-transform: uppercase; letter-spacing: .8px; color: var(--faint); padding: 6px 10px; font-weight: 600; }
+.nav button {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 1px 0;
+  background: none; border: 0; border-radius: 8px; cursor: pointer; color: var(--muted); text-align: left;
+}
+.nav button:hover { background: var(--hover); color: var(--text); }
+.nav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav button .count { margin-left: auto; font-size: 12px; color: var(--faint); font-weight: 500; }
+.nav button.on .count { color: var(--accent); }
+
+.speed-card { margin-top: auto; background: var(--panel2); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+.speed-row { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+.speed-row + .speed-row { margin-top: 2px; }
+.speed-row .lbl { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: auto; }
+.down-c { color: var(--accent); } .up-c { color: var(--ok); }
+#graf { width: 100%; height: 56px; display: block; margin: 10px 0 8px; }
+.speed-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--faint); }
+.side-foot { display: flex; gap: 6px; margin-top: 10px; }
+.side-foot button { flex: 1; }
+
+/* ---------- Main ---------- */
+main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.toolbar { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.search { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 9px; padding: 0 10px; height: 36px; color: var(--muted); }
+.search:focus-within { border-color: var(--accent); }
+.search input { flex: 1; border: 0; outline: 0; background: none; height: 100%; color: var(--text); }
+.spacer { flex: 1; }
+.btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px; border-radius: 9px; border: 1px solid var(--line);
+  background: var(--panel); cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { background: var(--err); border-color: var(--err); color: #fff; font-weight: 600; }
+.btn.icon { width: 36px; padding: 0; justify-content: center; }
+.btn.sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
+.btn:disabled { opacity: .45; cursor: default; }
+
+/* ---------- List ---------- */
+.list-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.cols, .row { display: grid; grid-template-columns: minmax(260px,1fr) 86px 118px 96px 96px 76px 82px 136px; align-items: center; gap: 12px; padding: 0 18px; }
+.cols { height: 36px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--faint); font-weight: 600; border-bottom: 1px solid var(--line); }
+.cols span { cursor: pointer; display: flex; align-items: center; gap: 4px; }
+.cols span:hover { color: var(--muted); }
+.cols span.sorted { color: var(--accent); }
+.cols .r, .row .r { justify-content: flex-end; text-align: right; }
+#lista { flex: 1; overflow-y: auto; padding: 6px 8px; }
+.row { height: 62px; border-radius: 9px; padding: 0 10px; cursor: default; border: 1px solid transparent; }
+.row:hover { background: var(--hover); }
+.row.sel { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.nome { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { height: 5px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 6px 0 4px; }
+.bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .6s ease; }
+.bar.ok i { background: var(--ok); } .bar.muted i { background: var(--faint); } .bar.err i { background: var(--err); }
+.bar.warn i { background: var(--warn); } .bar.purple i { background: var(--purple); }
+.sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.cell.hot { color: var(--text); font-weight: 600; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 20px; }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.st-baixando { color: var(--accent); background: var(--accent-soft); }
+.st-semeando { color: var(--ok); background: var(--ok-soft); }
+.st-concluido { color: var(--ok); background: var(--ok-soft); }
+.st-pausado { color: var(--muted); background: var(--gray-soft); }
+.st-fila { color: var(--warn); background: var(--warn-soft); }
+.st-verificando { color: var(--purple); background: var(--purple-soft); }
+.st-metadados { color: var(--cyan); background: var(--cyan-soft); }
+.st-erro { color: var(--err); background: var(--err-soft); }
+.acoes { display: flex; justify-content: flex-end; gap: 2px; opacity: .0; transition: opacity .12s; }
+.row:hover .acoes, .row.sel .acoes { opacity: 1; }
+.acoes button { width: 30px; height: 30px; border: 0; border-radius: 7px; background: none; cursor: pointer; display: grid; place-items: center; color: var(--muted); }
+.acoes button:hover { background: var(--panel); color: var(--text); }
+.acoes button.del:hover { color: var(--err); }
+
+.empty { flex: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); text-align: center; padding: 40px; }
+.empty.show { display: flex; }
+.empty .big { width: 72px; height: 72px; border-radius: 20px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); margin-bottom: 6px; }
+.empty .big svg { width: 34px; height: 34px; }
+.empty h3 { margin: 0; color: var(--text); font-size: 17px; }
+.empty p { margin: 0 0 8px; max-width: 380px; }
+kbd { font: 11.5px ui-monospace, Consolas, monospace; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel2); }
+
+/* ---------- Detail panel ---------- */
+#detalhe { height: 0; flex: none; border-top: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; overflow: hidden; transition: height .2s ease; }
+#detalhe.open { height: 340px; }
+.det-head { display: flex; align-items: center; gap: 4px; padding: 0 12px 0 18px; border-bottom: 1px solid var(--line); flex: none; }
+.tabs { display: flex; gap: 2px; }
+.tabs button { background: none; border: 0; padding: 12px 12px 10px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; font-weight: 600; }
+.tabs button:hover { color: var(--text); }
+.tabs button.on { color: var(--accent); border-color: var(--accent); }
+.tabs .badge { font-size: 11px; color: var(--faint); margin-left: 4px; font-weight: 500; }
+.det-title { margin-left: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; font-size: 12.5px; }
+.det-body { flex: 1; overflow: auto; padding: 14px 18px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 12px; min-width: 0; }
+.stat .k { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--faint); font-weight: 600; }
+.stat .v { font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat.wide { grid-column: span 2; }
+.stat .v.sel { user-select: text; font-family: ui-monospace, Consolas, monospace; font-size: 12px; font-weight: 500; }
+.det-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+.switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; margin-right: 8px; }
+.switch input { display: none; }
+.switch .t { width: 34px; height: 20px; border-radius: 20px; background: var(--line); position: relative; transition: .15s; flex: none; }
+.switch .t::after { content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: .15s; }
+.switch input:checked + .t { background: var(--accent); }
+.switch input:checked + .t::after { left: 17px; }
+.switch small { display: block; color: var(--faint); font-size: 11.5px; }
+
+table.tb { width: 100%; border-collapse: collapse; font-size: 12.8px; }
+.tb th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--faint); font-weight: 600; padding: 4px 8px 8px; position: sticky; top: -14px; background: var(--panel); }
+.tb td { padding: 6px 8px; border-top: 1px solid var(--line); white-space: nowrap; }
+.tb td.path { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tb .r { text-align: right; }
+.tb .mini { width: 90px; height: 5px; border-radius: 4px; background: var(--line); overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+.tb .mini i { display: block; height: 100%; background: var(--accent); }
+.tb .mini.ok i { background: var(--ok); }
+.tb input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; vertical-align: middle; }
+.tb select, .field select { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
+.tb tr.skip td { color: var(--faint); }
+.tb-tools { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+.tb-tools input { flex: 1; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); padding: 0 10px; outline: 0; }
+.tb-tools input:focus { border-color: var(--accent); }
+.tag { font-size: 11px; padding: 1px 6px; border-radius: 5px; background: var(--gray-soft); color: var(--muted); }
+.t-ok { color: var(--ok); } .t-err { color: var(--err); } .t-warn { color: var(--warn); }
+
+/* ---------- Dialogs ---------- */
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); padding: 0; box-shadow: var(--shadow); width: min(560px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
+.modal { padding: 22px 24px 20px; }
+.modal h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -.2px; }
+.modal .desc { margin: 0 0 16px; color: var(--muted); }
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.field label small { font-weight: 400; color: var(--faint); }
+.field input[type=text], .field input[type=number], .field textarea {
+  width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; outline: 0; }
+.field textarea { resize: vertical; min-height: 84px; font: 12.5px ui-monospace, Consolas, monospace; }
+.field input:focus, .field textarea:focus { border-color: var(--accent); }
+.inline { display: flex; gap: 8px; }
+.inline input { flex: 1; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 16px; text-align: center; color: var(--muted); transition: .15s; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.drop a { color: var(--accent); cursor: pointer; font-weight: 600; }
+.files-picked { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12.5px; }
+.files-picked li { display: flex; align-items: center; gap: 8px; padding: 4px 2px; color: var(--muted); }
+.files-picked li button { margin-left: auto; background: none; border: 0; color: var(--faint); cursor: pointer; }
+.modal footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.modal .check { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
+.modal .check input { accent-color: var(--err); width: 16px; height: 16px; }
+.toggles { display: flex; flex-direction: column; gap: 12px; margin: 6px 0 4px; }
+.seg { display: inline-flex; background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
+.seg button { border: 0; background: none; padding: 5px 12px; border-radius: 7px; cursor: pointer; color: var(--muted); }
+.seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.2); font-weight: 600; }
+
+/* ---------- Context menu / overlay / toasts ---------- */
+#menu { position: fixed; z-index: 50; min-width: 210px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 5px; display: none; }
+#menu.show { display: block; }
+#menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; background: none; border-radius: 7px; cursor: pointer; text-align: left; }
+#menu button:hover { background: var(--hover); }
+#menu button.del { color: var(--err); }
+#menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+#overlay { position: fixed; inset: 0; z-index: 60; display: none; place-items: center; background: rgba(5,8,15,.6); backdrop-filter: blur(4px); pointer-events: none; }
+#overlay.show { display: grid; }
+#overlay div { border: 2px dashed var(--accent); border-radius: 18px; padding: 44px 60px; text-align: center; color: #fff; background: rgba(91,140,255,.12); font-size: 17px; font-weight: 600; }
+#overlay svg { width: 40px; height: 40px; display: block; margin: 0 auto 12px; }
+#toasts { position: fixed; right: 18px; bottom: 18px; z-index: 90; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.toast { display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: 9px; padding: 10px 14px; box-shadow: var(--shadow); max-width: 420px; animation: tin .2s ease; }
+.toast.ok { border-left-color: var(--ok); } .toast.ok svg { color: var(--ok); }
+.toast.erro { border-left-color: var(--err); } .toast.erro svg { color: var(--err); }
+.toast.info svg { color: var(--accent); }
+.toast.out { opacity: 0; transform: translateY(6px); transition: .25s; }
+@keyframes tin { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- Player ---------- */
+#player { position: fixed; inset: 0; z-index: 80; background: #000; display: none; color: #fff; }
+#player.show { display: block; }
+#player video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; outline: 0; }
+#player video::cue { background: rgba(0,0,0,.62); color: #fff; font: 600 26px/1.35 "Segoe UI", sans-serif; text-shadow: 0 1px 3px #000; }
+.p-top { position: absolute; left: 0; right: 0; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 14px 18px 40px;
+  background: linear-gradient(rgba(0,0,0,.78), rgba(0,0,0,0)); transition: opacity .25s; }
+#player.idle .p-top, #player.idle .p-info { opacity: 0; pointer-events: none; }
+#player.idle { cursor: none; }
+.p-btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid rgba(255,255,255,.16);
+  background: rgba(20,22,30,.6); color: #fff; cursor: pointer; backdrop-filter: blur(8px); white-space: nowrap; }
+.p-btn:hover { background: rgba(60,64,80,.75); }
+.p-btn.icon { width: 34px; padding: 0; justify-content: center; }
+.p-btn.on { border-color: var(--accent); color: #9dbbff; }
+.p-titulo { flex: 1; min-width: 0; }
+.p-titulo b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-titulo span { font-size: 12px; color: rgba(255,255,255,.65); }
+.p-sel { position: relative; }
+.p-pop { position: absolute; right: 0; top: 40px; min-width: 240px; max-width: 420px; max-height: 60vh; overflow: auto; background: rgba(18,20,28,.96); border: 1px solid rgba(255,255,255,.12);
+  border-radius: 10px; padding: 5px; display: none; box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+.p-pop.show { display: block; }
+.p-pop button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 0; background: none; color: #fff; border-radius: 7px; cursor: pointer; text-align: left; }
+.p-pop button:hover { background: rgba(255,255,255,.08); }
+.p-pop button.on { color: #9dbbff; font-weight: 600; }
+.p-pop button .tag { margin-left: auto; background: rgba(255,255,255,.1); color: rgba(255,255,255,.7); }
+.p-pop button span.n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-pop hr { border: 0; border-top: 1px solid rgba(255,255,255,.1); margin: 4px 2px; }
+.p-info { position: absolute; right: 18px; bottom: 74px; z-index: 2; font-size: 12px; color: rgba(255,255,255,.8); background: rgba(10,12,18,.6);
+  padding: 5px 10px; border-radius: 8px; backdrop-filter: blur(6px); transition: opacity .25s; }
+.p-centro { position: absolute; inset: 0; display: none; place-items: center; z-index: 1; pointer-events: none; }
+.p-centro.show { display: grid; }
+.p-centro > div { text-align: center; background: rgba(10,12,18,.72); padding: 18px 26px; border-radius: 14px; backdrop-filter: blur(6px); max-width: 460px; }
+.p-centro p { margin: 8px 0 0; color: rgba(255,255,255,.7); font-size: 13px; }
+.p-centro .p-btn { pointer-events: auto; margin-top: 14px; }
+.spin { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(255,255,255,.18); border-top-color: #fff; animation: gira .8s linear infinite; margin: 0 auto; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.p-aviso { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); z-index: 3; display: none; align-items: center; gap: 12px;
+  background: rgba(30,26,12,.92); border: 1px solid rgba(242,169,59,.5); color: #ffd99a; padding: 9px 12px 9px 14px; border-radius: 10px; font-size: 13px; }
+.p-aviso.show { display: flex; }
+.p-aviso .p-btn { height: 28px; font-size: 12.5px; }
+.p-osd { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 3; background: rgba(10,12,18,.7); padding: 10px 18px; border-radius: 10px;
+  font-size: 17px; font-weight: 600; opacity: 0; transition: opacity .3s; pointer-events: none; }
+.p-osd.show { opacity: 1; transition: none; }
+.p-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 44px 18px 12px; background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.85)); transition: opacity .25s; }
+#player.idle .p-bottom { opacity: 0; pointer-events: none; }
+.p-seek { position: relative; height: 18px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+.p-seek .trk { position: absolute; left: 0; right: 0; height: 4px; border-radius: 4px; background: rgba(255,255,255,.22); transition: height .12s; overflow: hidden; }
+.p-seek:hover .trk, .p-seek.drag .trk { height: 7px; }
+.p-buf, .p-prog { position: absolute; left: 0; top: 0; bottom: 0; }
+.p-buf { background: rgba(255,255,255,.32); } .p-prog { background: var(--accent); }
+.p-knob { position: absolute; width: 15px; height: 15px; border-radius: 50%; background: #fff; transform: translateX(-50%) scale(0); transition: transform .12s; box-shadow: 0 1px 6px rgba(0,0,0,.5); }
+.p-seek:hover .p-knob, .p-seek.drag .p-knob { transform: translateX(-50%) scale(1); }
+.p-tip { position: absolute; bottom: 22px; transform: translateX(-50%); background: rgba(10,12,18,.92); padding: 3px 8px; border-radius: 6px; font-size: 12px; display: none; pointer-events: none; }
+.p-seek:hover .p-tip { display: block; }
+.p-ctrl { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.p-ic { min-width: 38px; height: 38px; border: 0; background: none; color: #fff; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.p-ic:hover { background: rgba(255,255,255,.12); } .p-ic svg { width: 21px; height: 21px; }
+.p-ic.txt { padding: 0 10px; font-weight: 600; font-size: 13px; }
+.p-ic.on { color: #9dbbff; }
+.p-vol { display: flex; align-items: center; }
+.p-vol input { width: 0; opacity: 0; transition: width .15s, opacity .15s; accent-color: #fff; }
+.p-vol:hover input, .p-vol input:focus { width: 90px; opacity: 1; margin-right: 6px; }
+.p-tempo { font-size: 13px; margin-left: 6px; color: rgba(255,255,255,.92); white-space: nowrap; }
+.p-chip { font-size: 11.5px; padding: 3px 9px; border-radius: 20px; background: rgba(91,140,255,.2); color: #c3d4ff; margin-left: 10px; white-space: nowrap; }
+.p-info2 { font-size: 12px; color: rgba(255,255,255,.7); margin-right: 8px; white-space: nowrap; }
+.p-pop.up { top: auto; bottom: 46px; }
+.p-pop button[disabled] { cursor: default; }
+#player .spacer { flex: 1; }
+.acoes button.play:hover { color: var(--accent); }
+.tb button.mini-play { width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--accent); cursor: pointer; display: grid; place-items: center; }
+.tb button.mini-play:hover { background: var(--accent-soft); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--faint); }
+
+@media (max-width: 1180px) { .cols, .row { grid-template-columns: minmax(220px,1fr) 80px 112px 90px 90px 72px 132px; } .c-peers { display: none !important; } }
+@media (max-width: 1020px) {
+  aside { width: 64px; padding: 18px 8px; } .logo span, .nav-title, .nav button span, .nav button .count, .speed-card { display: none; }
+  .logo { justify-content: center; padding: 0 0 18px; } .nav button { justify-content: center; }
+  .cols, .row { grid-template-columns: minmax(200px,1fr) 112px 90px 90px 70px 132px; } .c-tam { display: none !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ============ ÍCONES ============ -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-pausec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 9v6M14 9v6"/></symbol>
+  <symbol id="i-upc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16V8M8 12l4-4 4 4"/></symbol>
+  <symbol id="i-downc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12l4 4 4-4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+  <symbol id="i-rocket" viewBox="0 0 24 24"><path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1zM12 15l-3-3a22 22 0 0 1 2-4A13 13 0 0 1 22 2c0 2.7-.8 7.5-6 11a22 22 0 0 1-4 2zM9 12H4s.6-3 2-4c1.6-1 5 0 5 0M12 15v5s3-.6 4-2c1-1.6 0-5 0-5"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
+  <symbol id="i-playc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+  <symbol id="i-cc" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M10 10.5a2 2 0 1 0 0 3M17 10.5a2 2 0 1 0 0 3"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14L21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 4l10 8-10 8zM19 5v14"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2"/><path d="M7 2v20M17 2v20M2 12h20M2 7h5M2 17h5M17 17h5M17 7h5"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4zM23 9l-6 6M17 9l6 6"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-fullx" viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"/></symbol>
+  <symbol id="i-head" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></symbol>
+  <symbol id="i-rew" viewBox="0 0 24 24"><path d="M1 4v6h6M3.5 15a9 9 0 1 0 2.1-9.4L1 10"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+</svg>
+
+<!-- ============ SIDEBAR ============ -->
+<aside>
+  <div class="logo"><div class="mark"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9z"/></svg></div><span>TurboTorrent</span></div>
+  <div class="nav-title">Torrents</div>
+  <nav class="nav" id="nav">
+    <button data-f="todos" class="on"><svg class="i"><use href="#i-list"/></svg><span>Todos</span><b class="count" data-c="todos">0</b></button>
+    <button data-f="baixando"><svg class="i"><use href="#i-downc"/></svg><span>Baixando</span><b class="count" data-c="baixando">0</b></button>
+    <button data-f="semeando"><svg class="i"><use href="#i-upc"/></svg><span>Semeando</span><b class="count" data-c="semeando">0</b></button>
+    <button data-f="concluidos"><svg class="i"><use href="#i-check"/></svg><span>Concluídos</span><b class="count" data-c="concluidos">0</b></button>
+    <button data-f="pausados"><svg class="i"><use href="#i-pausec"/></svg><span>Pausados</span><b class="count" data-c="pausados">0</b></button>
+    <button data-f="erros"><svg class="i"><use href="#i-alert"/></svg><span>Com erro</span><b class="count" data-c="erros">0</b></button>
+  </nav>
+
+  <div class="speed-card">
+    <div class="speed-row down-c"><svg class="i"><use href="#i-down"/></svg><span class="num" id="gDown">0 B/s</span><span class="lbl">download</span></div>
+    <div class="speed-row up-c"><svg class="i"><use href="#i-up"/></svg><span class="num" id="gUp">0 B/s</span><span class="lbl">upload</span></div>
+    <canvas id="graf"></canvas>
+    <div class="speed-meta"><span id="gDht">DHT: –</span><span id="gLim">sem limites</span></div>
+  </div>
+  <div class="side-foot">
+    <button class="btn sm" id="btnTema" title="Alternar tema"><svg class="i"><use href="#i-moon"/></svg>Tema</button>
+    <button class="btn sm" id="btnPastaPadrao" title="Abrir pasta de downloads"><svg class="i"><use href="#i-folder"/></svg>Pasta</button>
+  </div>
+</aside>
+
+<!-- ============ MAIN ============ -->
+<main>
+  <div class="toolbar">
+    <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="busca" placeholder="Buscar torrents…" spellcheck="false"></label>
+    <div class="spacer"></div>
+    <button class="btn" id="btnRetomarTudo" title="Retomar todos"><svg class="i"><use href="#i-play"/></svg>Retomar tudo</button>
+    <button class="btn" id="btnPausarTudo" title="Pausar todos"><svg class="i"><use href="#i-pause"/></svg>Pausar tudo</button>
+    <button class="btn" id="btnVideo" title="Reproduzir um vídeo do computador"><svg class="i"><use href="#i-film"/></svg>Abrir vídeo</button>
+    <button class="btn icon" id="btnConfig" title="Configurações"><svg class="i"><use href="#i-sliders"/></svg></button>
+    <button class="btn primary" id="btnAdd" title="Adicionar (Ctrl+N)"><svg class="i"><use href="#i-plus"/></svg>Adicionar</button>
+  </div>
+
+  <div class="list-wrap">
+    <div class="cols" id="cols">
+      <span data-s="nome">Nome</span>
+      <span data-s="tamanho" class="r c-tam">Tamanho</span>
+      <span data-s="estado">Status</span>
+      <span data-s="down" class="r">Download</span>
+      <span data-s="up" class="r">Upload</span>
+      <span data-s="eta" class="r">Restante</span>
+      <span data-s="peers" class="r c-peers">Peers</span>
+      <span></span>
+    </div>
+    <div id="lista"></div>
+    <div class="empty" id="vazio">
+      <div class="big"><svg class="i"><use href="#i-rocket"/></svg></div>
+      <h3 id="vazioT">Nenhum torrent ainda</h3>
+      <p id="vazioP">Arraste um arquivo <b>.torrent</b> para esta janela, cole um link magnet com <kbd>Ctrl</kbd>+<kbd>V</kbd> ou clique em Adicionar.</p>
+      <button class="btn primary" id="btnAdd2"><svg class="i"><use href="#i-plus"/></svg>Adicionar torrent</button>
+    </div>
+  </div>
+
+  <section id="detalhe">
+    <div class="det-head">
+      <div class="tabs" id="tabs">
+        <button data-t="geral" class="on">Geral</button>
+        <button data-t="arquivos">Arquivos<span class="badge" id="bArq"></span></button>
+        <button data-t="peers">Peers<span class="badge" id="bPeers"></span></button>
+        <button data-t="trackers">Trackers<span class="badge" id="bTrk"></span></button>
+      </div>
+      <div class="det-title" id="detTitulo"></div>
+      <button class="btn icon sm" id="detFechar" title="Fechar (Esc)" style="width:30px"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="det-body" id="detBody"></div>
+  </section>
+</main>
+
+<!-- ============ DIÁLOGOS ============ -->
+<dialog id="dlgAdd"><div class="modal">
+  <h2>Adicionar torrents</h2>
+  <p class="desc">Cole links magnet e/ou selecione arquivos .torrent.</p>
+  <div class="field"><label>Links magnet <small>(um por linha)</small></label>
+    <textarea id="addMagnet" spellcheck="false" placeholder="magnet:?xt=urn:btih:…"></textarea></div>
+  <div class="field">
+    <div class="drop" id="addDrop"><svg class="i" style="vertical-align:-3px"><use href="#i-file"/></svg>
+      Arraste arquivos .torrent aqui ou <a id="addEscolher">escolha no computador</a></div>
+    <input type="file" id="addFile" accept=".torrent" multiple hidden>
+    <ul class="files-picked" id="addLista"></ul>
+  </div>
+  <div class="field"><label>Salvar em</label>
+    <div class="inline"><input type="text" id="addPasta" spellcheck="false"><button class="btn" id="addPastaBtn"><svg class="i"><use href="#i-folder"/></svg>Escolher</button></div></div>
+  <footer><button class="btn" data-close>Cancelar</button><button class="btn primary" id="addOk">Adicionar</button></footer>
+</div></dialog>
+
+<dialog id="dlgRem"><div class="modal">
+  <h2 id="remTitulo">Remover torrent?</h2>
+  <p class="desc" id="remDesc"></p>
+  <label class="check"><input type="checkbox" id="remApagar"> Também apagar os arquivos baixados do disco</label>
+  <footer><button class="btn" data-close>Cancelar</button><button class="btn danger" id="remOk"><svg class="i"><use href="#i-trash"/></svg>Remover</button></footer>
+</div></dialog>
+
+<dialog id="dlgCfg"><div class="modal">
+  <h2>Configurações</h2>
+  <p class="desc">Aplicadas na hora, sem reiniciar.</p>
+  <div class="field"><label>Pasta padrão de downloads</label>
+    <div class="inline"><input type="text" id="cfgPasta" spellcheck="false"><button class="btn" id="cfgPastaBtn"><svg class="i"><use href="#i-folder"/></svg>Escolher</button></div></div>
+  <div class="grid2">
+    <div class="field"><label>Limite de download <small>KB/s · 0 = sem limite</small></label><input type="number" min="0" id="cfgDown"></div>
+    <div class="field"><label>Limite de upload <small>KB/s · 0 = sem limite</small></label><input type="number" min="0" id="cfgUp"></div>
+    <div class="field"><label>Máximo de conexões</label><input type="number" min="50" id="cfgCon"></div>
+    <div class="field"><label>Downloads simultâneos</label><input type="number" min="1" id="cfgSim"></div>
+    <div class="field"><label>Porta de escuta</label><input type="number" min="1024" max="65535" id="cfgPorta"></div>
+    <div class="field"><label>Tema</label><div class="seg" id="cfgTema"><button data-v="auto">Sistema</button><button data-v="dark">Escuro</button><button data-v="light">Claro</button></div></div>
+  </div>
+  <div class="toggles">
+    <label class="switch"><input type="checkbox" id="cfgBoot"><span class="t"></span><span>Iniciar com o Windows<small>Abre minimizado ao ligar o PC e retoma os downloads sozinho.</small></span></label>
+    <label class="switch"><input type="checkbox" id="cfgSemear"><span class="t"></span><span>Continuar semeando após concluir<small>Retribui ao enxame; desligue para economizar banda.</small></span></label>
+    <label class="switch"><input type="checkbox" id="cfgTrk"><span class="t"></span><span>Adicionar trackers públicos extras<small>Encontra mais peers. Nunca aplicado a torrents privados.</small></span></label>
+  </div>
+  <p class="desc" style="margin:14px 0 0;font-size:12px">Dica: se o upload da sua internet é fraco, limitar o upload a ~80% dele costuma <b>aumentar</b> o download.</p>
+  <footer><button class="btn" data-close>Cancelar</button><button class="btn primary" id="cfgOk">Salvar</button></footer>
+</div></dialog>
+
+<!-- ============ PLAYER ============ -->
+<section id="player">
+  <video id="pVideo" crossorigin="anonymous" preload="auto" playsinline></video>
+  <div class="p-top">
+    <button class="p-btn icon" id="pFechar" title="Voltar (Esc)"><svg class="i"><use href="#i-back"/></svg></button>
+    <div class="p-titulo"><b id="pTitulo"></b><span id="pSub"></span></div>
+    <button class="p-btn" id="pProx" title="Próximo arquivo (N)"><svg class="i"><use href="#i-next"/></svg>Próximo</button>
+    <div class="p-sel">
+      <button class="p-btn" id="pArqBtn" title="Arquivos do torrent"><svg class="i"><use href="#i-list"/></svg>Arquivos</button>
+      <div class="p-pop" id="pArqPop"></div>
+    </div>
+    <button class="p-btn" id="pExterno" title="Abrir no player do Windows"><svg class="i"><use href="#i-ext"/></svg>Player externo</button>
+  </div>
+  <div class="p-centro" id="pCentro"><div id="pCentroBox"></div></div>
+  <div class="p-aviso" id="pAviso"><span>Sem som? O áudio deste arquivo pode não ser suportado. Instale o FFmpeg (<b>winget install Gyan.FFmpeg</b>) para conversão automática.</span>
+    <button class="p-btn" id="pAvisoExt">Player externo</button><button class="p-btn icon" id="pAvisoX" title="Fechar"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="p-osd" id="pOsd"></div>
+  <div class="p-bottom">
+    <div class="p-seek" id="pSeek"><div class="trk"><div class="p-buf" id="pBuf"></div><div class="p-prog" id="pProg"></div></div>
+      <div class="p-knob" id="pKnob"></div><div class="p-tip num" id="pTip"></div></div>
+    <div class="p-ctrl">
+      <button class="p-ic" id="pPlay" title="Reproduzir/pausar (Espaço)"><svg class="i"><use href="#i-play"/></svg></button>
+      <button class="p-ic" id="pVolta" title="Voltar 10s (←)"><svg class="i"><use href="#i-rew"/></svg></button>
+      <button class="p-ic" id="pAvanca" title="Avançar 10s (→)"><svg class="i"><use href="#i-fwd"/></svg></button>
+      <div class="p-vol"><button class="p-ic" id="pMudo" title="Mudo (M)"><svg class="i"><use href="#i-vol"/></svg></button>
+        <input type="range" id="pVol" min="0" max="1" step="0.05" title="Volume (↑/↓)"></div>
+      <span class="p-tempo num" id="pTempo">0:00 / 0:00</span>
+      <span class="p-chip" id="pModo" style="display:none"></span>
+      <div class="spacer"></div>
+      <span class="p-info2 num" id="pInfo"></span>
+      <div class="p-sel"><button class="p-ic txt" id="pAudBtn" title="Faixa de áudio"><svg class="i"><use href="#i-head"/></svg><span id="pAudTxt"></span></button><div class="p-pop up" id="pAudPop"></div></div>
+      <div class="p-sel"><button class="p-ic" id="pLegBtn" title="Legendas (C)"><svg class="i"><use href="#i-cc"/></svg></button><div class="p-pop up" id="pLegPop"></div></div>
+      <div class="p-sel"><button class="p-ic txt" id="pVelBtn" title="Velocidade (&lt; / &gt;)">1x</button><div class="p-pop up" id="pVelPop"></div></div>
+      <button class="p-ic" id="pCheia" title="Tela cheia (F)"><svg class="i"><use href="#i-full"/></svg></button>
+    </div>
+  </div>
+  <input type="file" id="pLegFile" accept=".srt,.vtt" hidden>
+</section>
+
+<div id="menu"></div>
+<div id="overlay"><div><svg class="i"><use href="#i-down"/></svg>Solte para adicionar</div></div>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+// =================== Utilidades ===================
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const icon = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+
+function fmtB(n) {
+  if (!n || n < 0) return "0 B";
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i === 0 ? n.toFixed(0) : n < 10 ? n.toFixed(2) : n < 100 ? n.toFixed(1) : n.toFixed(0)) + " " + u[i];
+}
+const fmtV = n => n > 0 ? fmtB(n) + "/s" : "–";
+function fmtEta(s) {
+  if (s == null || s < 0 || !isFinite(s)) return "∞";
+  s = Math.round(s);
+  if (s < 60) return s + "s";
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${String(m).padStart(2, "0")}m`;
+  return `${m}m ${String(s % 60).padStart(2, "0")}s`;
+}
+const fmtData = t => t > 0 ? new Date(t * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "–";
+const pct = p => (p * 100).toFixed(p >= 1 || p === 0 ? 0 : 1) + "%";
+
+const ROTULO = { baixando: "Baixando", semeando: "Semeando", concluido: "Concluído", pausado: "Pausado", fila: "Na fila",
+  verificando: "Verificando", metadados: "Metadados", erro: "Erro" };
+const BARRA = { semeando: "ok", concluido: "ok", pausado: "muted", fila: "warn", verificando: "purple", erro: "err" };
+const FILTROS = {
+  todos: () => true,
+  baixando: t => ["baixando", "metadados", "fila", "verificando"].includes(t.estado) && t.progresso < 1,
+  semeando: t => t.estado === "semeando",
+  concluidos: t => t.progresso >= 1,
+  pausados: t => t.estado === "pausado" || t.estado === "concluido",
+  erros: t => t.estado === "erro",
+};
+
+// =================== Estado ===================
+let api = null;
+let S = { torrents: [], historico: [], eventos: [], config: {} };
+let filtro = "todos", busca = "", sel = new Set(), ancora = null, foco = null, aba = "geral";
+let ordem = { campo: "adicionado", dir: 1 };
+let ultimoEvento = -1;
+let visiveis = [];
+const linhas = new Map();
+
+// =================== Tema ===================
+function aplicarTema(t) {
+  try { localStorage.setItem("tema", t); } catch (e) {}
+  const escuro = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = escuro ? "dark" : "light";
+  $$("#cfgTema button").forEach(b => b.classList.toggle("on", b.dataset.v === t));
+  desenharGrafico();
+}
+const temaAtual = () => { try { return localStorage.getItem("tema") || "dark"; } catch (e) { return "dark"; } };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => temaAtual() === "auto" && aplicarTema("auto"));
+$("#btnTema").onclick = () => aplicarTema(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+$$("#cfgTema button").forEach(b => b.onclick = () => aplicarTema(b.dataset.v));
+aplicarTema(temaAtual());
+
+// =================== Toasts ===================
+function toast(tipo, texto, ms = 4500) {
+  const el = document.createElement("div");
+  el.className = "toast " + tipo;
+  el.innerHTML = icon(tipo === "ok" ? "check" : tipo === "erro" ? "alert" : "downc") + `<span>${esc(texto)}</span>`;
+  $("#toasts").append(el);
+  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 300); }, ms);
+}
+async function chamar(metodo, ...args) {
+  try {
+    const r = await api[metodo](...args);
+    if (r && r.erro) { toast("erro", r.erro); return null; }
+    return r;
+  } catch (e) { toast("erro", String(e.message || e)); return null; }
+}
+
+// =================== Lista ===================
+function ordenar(lista) {
+  const { campo, dir } = ordem;
+  const v = t => campo === "eta" ? (t.eta < 0 ? Infinity : t.eta) : campo === "nome" ? t.nome.toLowerCase() : t[campo];
+  return lista.sort((a, b) => { const x = v(a), y = v(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+}
+
+function criarLinha(id) {
+  const el = document.createElement("div");
+  el.className = "row"; el.dataset.id = id;
+  el.innerHTML = `
+    <div style="min-width:0"><div class="nome"></div><div class="bar"><i></i></div><div class="sub num"></div></div>
+    <div class="cell r num c-tam"></div>
+    <div><span class="pill"></span></div>
+    <div class="cell r num c-down"></div>
+    <div class="cell r num c-up"></div>
+    <div class="cell r num c-eta"></div>
+    <div class="cell r num c-peers"></div>
+    <div class="acoes">
+      <button data-a="play" class="play" title="Reproduzir">${icon("playc")}</button>
+      <button data-a="toggle"></button>
+      <button data-a="pasta" title="Abrir pasta">${icon("folder")}</button>
+      <button data-a="remover" class="del" title="Remover">${icon("trash")}</button>
+    </div>`;
+  return el;
+}
+
+function atualizarLinha(el, t) {
+  const set = (sel, txt) => { const n = $(sel, el); if (n.textContent !== txt) n.textContent = txt; };
+  set(".nome", t.nome); $(".nome", el).title = t.nome;
+  const bar = $(".bar", el); bar.className = "bar " + (BARRA[t.estado] || "");
+  $(".bar i", el).style.width = (t.progresso * 100).toFixed(2) + "%";
+  let sub = t.progresso >= 1 ? `${fmtB(t.tamanho)} · razão ${t.razao.toFixed(2)}`
+    : t.estado === "metadados" ? "Buscando informações do torrent…"
+    : `${fmtB(t.feito)} de ${fmtB(t.tamanho)} · ${pct(t.progresso)}`;
+  if (t.erro) sub = t.erro;
+  if (t.sequencial && t.progresso < 1) sub += " · sequencial";
+  set(".sub", sub);
+  set(".c-tam", t.tamanho ? fmtB(t.tamanho) : "–");
+  const pill = $(".pill", el); pill.className = "pill st-" + t.estado; set(".pill", ROTULO[t.estado] || t.estado);
+  set(".c-down", fmtV(t.down)); $(".c-down", el).classList.toggle("hot", t.down > 0);
+  set(".c-up", fmtV(t.up)); $(".c-up", el).classList.toggle("hot", t.up > 0);
+  set(".c-eta", t.progresso >= 1 ? "–" : t.down > 0 ? fmtEta(t.eta) : "∞");
+  set(".c-peers", `${t.seeds} / ${t.peers}`); $(".c-peers", el).title = `${t.seeds} seeds, ${t.peers} peers conectados, ${t.disponiveis} conhecidos`;
+  const parado = t.estado === "pausado" || t.estado === "concluido";
+  const tg = $('[data-a="toggle"]', el);
+  if (tg.dataset.p !== String(parado)) { tg.dataset.p = parado; tg.innerHTML = icon(parado ? "play" : "pause"); tg.title = parado ? "Retomar" : "Pausar"; }
+  $('[data-a="play"]', el).style.visibility = t.midia ? "visible" : "hidden";
+  el.classList.toggle("sel", sel.has(t.id));
+}
+
+function renderLista() {
+  const q = busca.trim().toLowerCase();
+  visiveis = ordenar(S.torrents.filter(t => FILTROS[filtro](t) && (!q || t.nome.toLowerCase().includes(q))));
+  const lista = $("#lista");
+  const vistos = new Set();
+  visiveis.forEach((t, i) => {
+    let el = linhas.get(t.id);
+    if (!el) { el = criarLinha(t.id); linhas.set(t.id, el); }
+    atualizarLinha(el, t);
+    if (lista.children[i] !== el) lista.insertBefore(el, lista.children[i] || null);
+    vistos.add(t.id);
+  });
+  for (const [id, el] of linhas) if (!vistos.has(id)) { el.remove(); if (!S.torrents.some(t => t.id === id)) linhas.delete(id); }
+
+  // limpa seleção de torrents que sumiram
+  const ids = new Set(S.torrents.map(t => t.id));
+  for (const id of [...sel]) if (!ids.has(id)) sel.delete(id);
+  if (foco && !ids.has(foco)) fecharDetalhe();
+
+  const vazio = visiveis.length === 0;
+  $("#vazio").classList.toggle("show", vazio);
+  $("#lista").style.display = vazio ? "none" : "";
+  $("#cols").style.visibility = vazio ? "hidden" : "visible";
+  const semNada = S.torrents.length === 0;
+  $("#vazioT").textContent = semNada ? "Nenhum torrent ainda" : q ? "Nada encontrado" : "Nada por aqui";
+  $("#vazioP").innerHTML = semNada
+    ? 'Arraste um arquivo <b>.torrent</b> para esta janela, cole um link magnet com <kbd>Ctrl</kbd>+<kbd>V</kbd> ou clique em Adicionar.'
+    : q ? `Nenhum torrent corresponde a “${esc(busca)}”.` : "Nenhum torrent nesta categoria no momento.";
+  $("#btnAdd2").style.display = semNada ? "" : "none";
+
+  for (const [f, fn] of Object.entries(FILTROS)) $(`[data-c="${f}"]`).textContent = S.torrents.filter(fn).length;
+  $$("#cols span[data-s]").forEach(s => s.classList.toggle("sorted", s.dataset.s === ordem.campo));
+}
+
+function renderGlobal() {
+  $("#gDown").textContent = fmtB(S.down) + "/s";
+  $("#gUp").textContent = fmtB(S.up) + "/s";
+  $("#gDht").textContent = `DHT: ${S.dht} nós`;
+  const c = S.config || {};
+  const lim = [c.limite_download ? "↓ " + fmtB(c.limite_download * 1024) + "/s" : "", c.limite_upload ? "↑ " + fmtB(c.limite_upload * 1024) + "/s" : ""].filter(Boolean);
+  $("#gLim").textContent = lim.length ? "limite " + lim.join(" ") : "sem limites";
+  document.title = S.down > 0 ? `↓ ${fmtB(S.down)}/s · TurboTorrent` : "TurboTorrent";
+  desenharGrafico();
+}
+
+function desenharGrafico() {
+  const cv = $("#graf"); if (!cv || !cv.clientWidth) return;
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+  const css = getComputedStyle(document.documentElement);
+  const h = S.historico || [], N = 90;
+  const max = Math.max(64 * 1024, ...h.map(p => Math.max(p[0], p[1]))) * 1.15;
+  ctx.strokeStyle = css.getPropertyValue("--line"); ctx.lineWidth = 1;
+  for (let i = 1; i < 3; i++) { ctx.beginPath(); ctx.moveTo(0, H * i / 3 + .5); ctx.lineTo(W, H * i / 3 + .5); ctx.stroke(); }
+  const linha = (idx, cor, preencher) => {
+    if (h.length < 2) return;
+    const x = i => W - (h.length - 1 - i) * (W / (N - 1)), y = v => H - (v / max) * (H - 2) - 1;
+    ctx.beginPath(); h.forEach((p, i) => i ? ctx.lineTo(x(i), y(p[idx])) : ctx.moveTo(x(i), y(p[idx])));
+    if (preencher) {
+      ctx.save(); ctx.lineTo(x(h.length - 1), H); ctx.lineTo(x(0), H); ctx.closePath();
+      const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, cor + "55"); g.addColorStop(1, cor + "00");
+      ctx.fillStyle = g; ctx.fill(); ctx.restore();
+      ctx.beginPath(); h.forEach((p, i) => i ? ctx.lineTo(x(i), y(p[idx])) : ctx.moveTo(x(i), y(p[idx])));
+    }
+    ctx.strokeStyle = cor; ctx.lineWidth = 1.6; ctx.lineJoin = "round"; ctx.stroke();
+  };
+  linha(1, css.getPropertyValue("--ok").trim(), false);
+  linha(0, css.getPropertyValue("--accent").trim(), true);
+}
+
+function processarEventos() {
+  for (const ev of S.eventos || []) {
+    if (ev.id <= ultimoEvento) continue;
+    if (ultimoEvento >= 0) toast(ev.tipo === "info" ? "info" : ev.tipo, ev.texto, ev.tipo === "ok" ? 8000 : 4500);
+  }
+  const ids = (S.eventos || []).map(e => e.id);
+  ultimoEvento = Math.max(ultimoEvento, 0, ...ids);
+}
+
+async function poll() {
+  const r = await chamarSilencioso("estado");
+  if (r) { S = r; renderLista(); renderGlobal(); processarEventos(); }
+  setTimeout(poll, 1000);
+}
+async function chamarSilencioso(m, ...a) { try { const r = await api[m](...a); return r && !r.erro ? r : null; } catch (e) { return null; } }
+
+// =================== Seleção e ações ===================
+function selecionar(id, ev) {
+  if (ev && (ev.ctrlKey || ev.metaKey)) { sel.has(id) ? sel.delete(id) : sel.add(id); ancora = id; }
+  else if (ev && ev.shiftKey && ancora) {
+    const ids = visiveis.map(t => t.id), a = ids.indexOf(ancora), b = ids.indexOf(id);
+    if (a >= 0 && b >= 0) { sel = new Set(ids.slice(Math.min(a, b), Math.max(a, b) + 1)); }
+  } else { sel = new Set([id]); ancora = id; }
+  if (sel.size === 1) abrirDetalhe([...sel][0]);
+  renderLista();
+}
+const alvo = id => sel.has(id) ? [...sel] : [id];
+const tor = id => S.torrents.find(t => t.id === id);
+
+async function acao(a, ids) {
+  ids = ids.filter(Boolean); if (!ids.length) return;
+  const t = tor(ids[0]);
+  switch (a) {
+    case "toggle": {
+      const parado = t && (t.estado === "pausado" || t.estado === "concluido");
+      await chamar(parado ? "retomar" : "pausar", ids); break;
+    }
+    case "pausar": await chamar("pausar", ids); break;
+    case "retomar": await chamar("retomar", ids); break;
+    case "forcar": for (const id of ids) await chamar("forcar_inicio", id); toast("info", "Início forçado (ignora a fila)"); break;
+    case "pasta": await chamar("abrir_pasta", ids[0]); break;
+    case "play": abrirPlayer(ids[0]); return;
+    case "remover": pedirRemocao(ids); break;
+    case "verificar": for (const id of ids) await chamar("verificar", id); toast("info", "Verificação iniciada"); break;
+    case "reanunciar": for (const id of ids) await chamar("reanunciar", id); toast("info", "Buscando mais peers…"); break;
+    case "sequencial": for (const id of ids) await chamar("sequencial", id, !(t && t.sequencial)); break;
+    case "magnet": {
+      const r = await chamar("copiar_magnet", ids[0]);
+      if (r) { await copiar(r.magnet); toast("ok", "Link magnet copiado"); }
+      break;
+    }
+  }
+  refresh();
+}
+async function refresh() { const r = await chamarSilencioso("estado"); if (r) { S = r; renderLista(); renderGlobal(); } if (foco) carregarDetalhe(); }
+
+async function copiar(txt) {
+  try { await navigator.clipboard.writeText(txt); }
+  catch (e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+}
+
+$("#lista").addEventListener("click", e => {
+  const row = e.target.closest(".row"); if (!row) return;
+  const b = e.target.closest("button[data-a]");
+  if (b) { e.stopPropagation(); acao(b.dataset.a, ["pasta", "play"].includes(b.dataset.a) ? [row.dataset.id] : alvo(row.dataset.id)); return; }
+  selecionar(row.dataset.id, e);
+});
+$("#lista").addEventListener("dblclick", e => {
+  const row = e.target.closest(".row"); if (!row || e.target.closest("button")) return;
+  const t = tor(row.dataset.id);
+  acao(t && t.midia ? "play" : "pasta", [row.dataset.id]);
+});
+$("#lista").addEventListener("contextmenu", e => {
+  const row = e.target.closest(".row"); if (!row) return;
+  e.preventDefault();
+  if (!sel.has(row.dataset.id)) selecionar(row.dataset.id);
+  abrirMenu(e.clientX, e.clientY, [...sel]);
+});
+
+function abrirMenu(x, y, ids) {
+  const t = tor(ids[0]); if (!t) return;
+  const n = ids.length > 1 ? ` (${ids.length})` : "";
+  const parado = t.estado === "pausado" || t.estado === "concluido";
+  const itens = [
+    ...(t.midia ? [["play", "playc", "Reproduzir"], "-"] : []),
+    parado ? ["retomar", "play", "Retomar" + n] : ["pausar", "pause", "Pausar" + n],
+    ["forcar", "rocket", "Forçar início"],
+    "-",
+    ["pasta", "folder", "Abrir pasta"],
+    ["magnet", "link", "Copiar link magnet"],
+    ["sequencial", "list", t.sequencial ? "Desativar download sequencial" : "Download sequencial"],
+    "-",
+    ["reanunciar", "refresh", "Buscar mais peers"],
+    ["verificar", "shield", "Verificar integridade"],
+    "-",
+    ["remover", "trash", "Remover" + n, "del"],
+  ];
+  const m = $("#menu");
+  m.innerHTML = itens.map(i => i === "-" ? "<hr>" : `<button data-a="${i[0]}" class="${i[3] || ""}">${icon(i[1])}${esc(i[2])}</button>`).join("");
+  m.classList.add("show");
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth - r.width - 8) + "px";
+  m.style.top = Math.min(y, innerHeight - r.height - 8) + "px";
+  m.onclick = ev => { const b = ev.target.closest("button"); if (!b) return; fecharMenu(); acao(b.dataset.a, ids); };
+}
+const fecharMenu = () => $("#menu").classList.remove("show");
+addEventListener("click", e => { if (!e.target.closest("#menu")) fecharMenu(); });
+addEventListener("blur", fecharMenu);
+
+// filtros, ordenação, busca
+$("#nav").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  filtro = b.dataset.f; $$("#nav button").forEach(x => x.classList.toggle("on", x === b)); renderLista();
+};
+$("#cols").onclick = e => {
+  const s = e.target.closest("[data-s]"); if (!s) return;
+  const c = s.dataset.s;
+  ordem = ordem.campo === c ? { campo: c, dir: -ordem.dir } : { campo: c, dir: ["nome", "eta", "estado"].includes(c) ? 1 : -1 };
+  renderLista();
+};
+$("#busca").oninput = e => { busca = e.target.value; renderLista(); };
+$("#btnPausarTudo").onclick = async () => { await chamar("pausar_tudo"); refresh(); };
+$("#btnRetomarTudo").onclick = async () => { await chamar("retomar_tudo"); refresh(); };
+$("#btnPastaPadrao").onclick = () => chamar("abrir_pasta");
+
+// =================== Remover ===================
+let paraRemover = [];
+function pedirRemocao(ids) {
+  paraRemover = ids;
+  const t = tor(ids[0]);
+  $("#remTitulo").textContent = ids.length > 1 ? `Remover ${ids.length} torrents?` : "Remover torrent?";
+  $("#remDesc").textContent = ids.length > 1 ? "Eles sairão da lista." : `“${t ? t.nome : ""}” sairá da lista.`;
+  $("#remApagar").checked = false;
+  $("#dlgRem").showModal();
+}
+$("#remOk").onclick = async () => {
+  $("#dlgRem").close();
+  await chamar("remover", paraRemover, $("#remApagar").checked);
+  paraRemover.forEach(id => sel.delete(id));
+  refresh();
+};
+
+// =================== Detalhes ===================
+let detDados = null, detArqChave = "";
+function abrirDetalhe(id) {
+  if (foco !== id) { foco = id; detDados = null; detArqChave = ""; $("#detBody").innerHTML = ""; }
+  $("#detalhe").classList.add("open");
+  carregarDetalhe();
+}
+function fecharDetalhe() { foco = null; $("#detalhe").classList.remove("open"); }
+$("#detFechar").onclick = fecharDetalhe;
+$("#tabs").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  aba = b.dataset.t; $$("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  detArqChave = ""; $("#detBody").innerHTML = ""; $("#detBody").scrollTop = 0; renderDetalhe();
+};
+
+async function carregarDetalhe() {
+  if (!foco) return;
+  const id = foco;
+  const d = await chamarSilencioso("detalhes", id);
+  if (d && id === foco) { detDados = d; renderDetalhe(); }
+}
+setInterval(() => { if (foco && document.visibilityState === "visible") carregarDetalhe(); }, 1500);
+
+function stat(k, v, extra = "") { return `<div class="stat ${extra}"><div class="k">${k}</div><div class="v ${extra.includes("mono") ? "sel" : ""}" title="${esc(v)}">${v}</div></div>`; }
+
+function renderDetalhe() {
+  const d = detDados; if (!d) return;
+  $("#detTitulo").textContent = d.nome;
+  $("#bArq").textContent = d.arquivos.length || "";
+  $("#bPeers").textContent = d.lista_peers.length || "";
+  $("#bTrk").textContent = d.trackers.length || "";
+  const body = $("#detBody");
+
+  if (aba === "geral") {
+    const parado = d.estado === "pausado" || d.estado === "concluido";
+    body.innerHTML = `
+      <div class="stats">
+        ${stat("Progresso", `${pct(d.progresso)} <span class="tag">${esc(ROTULO[d.estado] || d.estado)}</span>`)}
+        ${stat("Baixado", `${fmtB(d.feito)} de ${fmtB(d.tamanho)}`)}
+        ${stat("Download", `<span class="down-c">${fmtV(d.down)}</span>`)}
+        ${stat("Upload", `<span class="up-c">${fmtV(d.up)}</span>`)}
+        ${stat("Tempo restante", d.progresso >= 1 ? "–" : d.down > 0 ? fmtEta(d.eta) : "∞")}
+        ${stat("Seeds / Peers", `${d.seeds} / ${d.peers} <span class="tag">${d.disponiveis} conhecidos</span>`)}
+        ${stat("Enviado (total)", `${fmtB(d.enviado)} · razão ${d.razao.toFixed(2)}`)}
+        ${stat("Disponibilidade", d.disponibilidade >= 0 ? d.disponibilidade.toFixed(2) + " cópias" : "–")}
+        ${stat("Peças", d.pecas ? d.pecas.toLocaleString("pt-BR") : "–")}
+        ${stat("Adicionado em", fmtData(d.adicionado))}
+        ${stat("Concluído em", fmtData(d.concluido_em))}
+        ${stat("Tipo", d.privado ? "Privado" : "Público")}
+        ${stat("Pasta", esc(d.pasta), "wide")}
+        ${stat("Info-hash", esc(d.hash), "wide mono")}
+        ${d.comentario ? stat("Comentário", esc(d.comentario), "wide") : ""}
+        ${d.erro ? stat("Erro", `<span class="t-err">${esc(d.erro)}</span>`, "wide") : ""}
+      </div>
+      <div class="det-actions">
+        <label class="switch"><input type="checkbox" id="detSeq" ${d.sequencial ? "checked" : ""}><span class="t"></span>
+          <span>Download sequencial<small>Baixa em ordem — permite assistir vídeos enquanto baixa (pode ser mais lento).</small></span></label>
+        <div class="spacer"></div>
+        ${d.midia ? `<button class="btn sm primary" data-a="play">${icon("playc")}Reproduzir</button>` : ""}
+        <button class="btn sm" data-a="${parado ? "retomar" : "pausar"}">${icon(parado ? "play" : "pause")}${parado ? "Retomar" : "Pausar"}</button>
+        <button class="btn sm" data-a="pasta">${icon("folder")}Abrir pasta</button>
+        <button class="btn sm" data-a="magnet">${icon("copy")}Copiar magnet</button>
+        <button class="btn sm" data-a="reanunciar">${icon("refresh")}Mais peers</button>
+        <button class="btn sm" data-a="verificar">${icon("shield")}Verificar</button>
+      </div>`;
+    $("#detSeq").onchange = async e => { await chamar("sequencial", d.id, e.target.checked); refresh(); };
+    $$(".det-actions [data-a]", body).forEach(b => b.onclick = () => acao(b.dataset.a, [d.id]));
+  }
+
+  else if (aba === "arquivos") {
+    if (!d.arquivos.length) { body.innerHTML = `<p class="sub">A lista de arquivos aparece assim que os metadados forem recebidos.</p>`; detArqChave = ""; return; }
+    const chave = d.id + ":" + d.arquivos.length;
+    if (detArqChave !== chave) {
+      detArqChave = chave;
+      body.innerHTML = `
+        <div class="tb-tools">
+          <button class="btn sm" id="arqTodos">${icon("check")}Baixar todos</button>
+          <button class="btn sm" id="arqNenhum">${icon("x")}Pular todos</button>
+          <span class="sub" style="margin-left:6px">Desmarque arquivos que não quer baixar.</span>
+        </div>
+        <table class="tb"><thead><tr><th style="width:28px"></th><th style="width:30px"></th><th>Arquivo</th><th class="r">Tamanho</th><th>Progresso</th><th>Prioridade</th></tr></thead>
+        <tbody>${d.arquivos.map(f => `<tr data-i="${f.i}">
+          <td><input type="checkbox"></td>
+          <td>${f.midia === "video" || f.midia === "audio" ? `<button class="mini-play" data-play="${f.i}" title="Reproduzir">${icon("playc")}</button>` : ""}</td>
+          <td class="path" title="${esc(f.caminho)}">${esc(f.caminho)}</td>
+          <td class="r num">${fmtB(f.tamanho)}</td>
+          <td class="num"><span class="mini"><i></i></span><span class="pp"></span></td>
+          <td><select><option value="pular">Pular</option><option value="baixa">Baixa</option><option value="normal">Normal</option><option value="alta">Alta</option></select></td>
+        </tr>`).join("")}</tbody></table>`;
+      const tb = $("tbody", body);
+      tb.onclick = e => { const b = e.target.closest("[data-play]"); if (b) abrirPlayer(d.id, +b.dataset.play); };
+      tb.onchange = async e => {
+        const tr = e.target.closest("tr"); const i = +tr.dataset.i;
+        const p = e.target.tagName === "SELECT" ? e.target.value : e.target.checked ? "normal" : "pular";
+        await chamar("prioridade_arquivos", d.id, [i], p); carregarDetalhe();
+      };
+      $("#arqTodos").onclick = async () => { await chamar("prioridade_arquivos", d.id, d.arquivos.map(f => f.i), "normal"); carregarDetalhe(); };
+      $("#arqNenhum").onclick = async () => { await chamar("prioridade_arquivos", d.id, d.arquivos.map(f => f.i), "pular"); carregarDetalhe(); };
+    }
+    const nome = p => p === 0 ? "pular" : p <= 2 ? "baixa" : p >= 6 ? "alta" : "normal";
+    const rows = $$("tbody tr", body);
+    d.arquivos.forEach((f, k) => {
+      const tr = rows[k]; if (!tr) return;
+      const cb = $("input", tr), s = $("select", tr);
+      if (document.activeElement !== cb) cb.checked = f.prioridade > 0;
+      if (document.activeElement !== s) s.value = nome(f.prioridade);
+      tr.classList.toggle("skip", f.prioridade === 0);
+      const mini = $(".mini", tr); mini.classList.toggle("ok", f.progresso >= 1);
+      $(".mini i", tr).style.width = (f.progresso * 100).toFixed(1) + "%";
+      $(".pp", tr).textContent = pct(f.progresso);
+    });
+  }
+
+  else if (aba === "peers") {
+    if (!d.lista_peers.length) { body.innerHTML = `<p class="sub">Nenhum peer conectado no momento.</p>`; return; }
+    body.innerHTML = `<table class="tb"><thead><tr><th>Endereço</th><th>Cliente</th><th class="r">Download</th><th class="r">Upload</th><th class="r">Recebido</th><th>Progresso do peer</th></tr></thead><tbody>
+      ${d.lista_peers.map(p => `<tr><td class="num">${esc(p.ip)} ${p.utp ? '<span class="tag">uTP</span>' : ""}</td><td>${esc(p.cliente)}</td>
+        <td class="r num ${p.down > 0 ? "down-c" : ""}">${fmtV(p.down)}</td><td class="r num ${p.up > 0 ? "up-c" : ""}">${fmtV(p.up)}</td>
+        <td class="r num">${fmtB(p.baixado)}</td>
+        <td class="num"><span class="mini ${p.progresso >= 1 ? "ok" : ""}"><i style="width:${(p.progresso * 100).toFixed(0)}%"></i></span>${pct(p.progresso)}</td></tr>`).join("")}
+      </tbody></table>`;
+  }
+
+  else if (aba === "trackers") {
+    let tools = $("#trkForm", body);
+    if (!tools) {
+      body.innerHTML = `<div class="tb-tools" id="trkForm"><input id="trkUrl" placeholder="Adicionar tracker (udp://… ou https://…)" spellcheck="false">
+        <button class="btn sm" id="trkAdd">${icon("plus")}Adicionar</button></div><div id="trkTabela"></div>`;
+      const add = async () => {
+        const url = $("#trkUrl").value.trim(); if (!url) return;
+        if (await chamar("adicionar_tracker", d.id, url)) { $("#trkUrl").value = ""; toast("ok", "Tracker adicionado"); carregarDetalhe(); }
+      };
+      $("#trkAdd").onclick = add; $("#trkUrl").onkeydown = e => e.key === "Enter" && add();
+    }
+    const cls = s => s === "funcionando" ? "t-ok" : s === "atualizando" || s === "aguardando" ? "t-warn" : "t-err";
+    $("#trkTabela").innerHTML = `<table class="tb"><thead><tr><th>URL</th><th>Status</th><th class="r">Seeds</th><th class="r">Leechers</th></tr></thead><tbody>
+      ${d.trackers.map(t => `<tr><td class="path" title="${esc(t.url)}">${esc(t.url)}</td><td class="${cls(t.status)}">${esc(t.status)}</td>
+        <td class="r num">${t.seeds >= 0 ? t.seeds : "–"}</td><td class="r num">${t.leechers >= 0 ? t.leechers : "–"}</td></tr>`).join("")}
+      </tbody></table>`;
+  }
+}
+
+// =================== Adicionar ===================
+let arquivosAdd = [];
+function abrirAdicionar(magnet = "") {
+  arquivosAdd = []; renderArquivosAdd();
+  $("#addMagnet").value = magnet;
+  $("#addPasta").value = (S.config && S.config.pasta) || "";
+  $("#dlgAdd").showModal();
+  setTimeout(() => $("#addMagnet").focus(), 30);
+}
+function renderArquivosAdd() {
+  $("#addLista").innerHTML = arquivosAdd.map((f, i) => `<li>${icon("file")}${esc(f.name)}<span class="tag">${fmtB(f.size)}</span><button data-i="${i}" title="Remover">${icon("x")}</button></li>`).join("");
+}
+$("#addLista").onclick = e => { const b = e.target.closest("button"); if (b) { arquivosAdd.splice(+b.dataset.i, 1); renderArquivosAdd(); } };
+$("#addEscolher").onclick = () => $("#addFile").click();
+$("#addFile").onchange = e => { arquivosAdd.push(...[...e.target.files]); e.target.value = ""; renderArquivosAdd(); };
+const dz = $("#addDrop");
+dz.ondragover = e => { e.preventDefault(); e.stopPropagation(); dz.classList.add("over"); };
+dz.ondragleave = () => dz.classList.remove("over");
+dz.ondrop = e => {
+  e.preventDefault(); e.stopPropagation(); dz.classList.remove("over");
+  arquivosAdd.push(...[...e.dataTransfer.files].filter(f => f.name.toLowerCase().endsWith(".torrent"))); renderArquivosAdd();
+};
+$("#addPastaBtn").onclick = async () => { const r = await chamar("escolher_pasta", $("#addPasta").value); if (r && r.pasta) $("#addPasta").value = r.pasta; };
+
+const lerB64 = f => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = erro; r.readAsDataURL(f); });
+
+async function enviar(magnets, arquivos, pasta) {
+  let total = 0, erros = [];
+  if (magnets.trim()) { const r = await chamar("adicionar_magnet", magnets, pasta); if (r) { total += r.adicionados; erros.push(...r.erros); } }
+  for (const f of arquivos) {
+    const r = await chamar("adicionar_arquivo", f.name, await lerB64(f), pasta);
+    if (r) { total += r.adicionados; erros.push(...r.erros); }
+  }
+  erros.forEach(e => toast("erro", e, 7000));
+  if (total) { filtro = "todos"; $$("#nav button").forEach(x => x.classList.toggle("on", x.dataset.f === "todos")); }
+  refresh();
+  return total;
+}
+$("#addOk").onclick = async () => {
+  const m = $("#addMagnet").value, p = $("#addPasta").value.trim();
+  if (!m.trim() && !arquivosAdd.length) { toast("erro", "Cole um link magnet ou selecione um arquivo .torrent"); return; }
+  $("#addOk").disabled = true;
+  try { await enviar(m, arquivosAdd, p); $("#dlgAdd").close(); } finally { $("#addOk").disabled = false; }
+};
+$("#btnAdd").onclick = () => abrirAdicionar();
+$("#btnAdd2").onclick = () => abrirAdicionar();
+
+// arrastar para a janela inteira
+let dragProf = 0;
+const temArquivos = e => [...(e.dataTransfer?.types || [])].some(t => t === "Files" || t === "text/plain" || t === "text/uri-list");
+addEventListener("dragenter", e => { if ($("dialog[open]") || !temArquivos(e)) return; e.preventDefault(); dragProf++; $("#overlay").classList.add("show"); });
+addEventListener("dragleave", () => { if (--dragProf <= 0) { dragProf = 0; $("#overlay").classList.remove("show"); } });
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", async e => {
+  e.preventDefault(); dragProf = 0; $("#overlay").classList.remove("show");
+  if ($("dialog[open]")) return;
+  const fs = [...e.dataTransfer.files].filter(f => f.name.toLowerCase().endsWith(".torrent"));
+  const txt = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("text/uri-list") || "";
+  const mags = txt.split(/\s+/).filter(s => s.startsWith("magnet:")).join("\n");
+  if (!fs.length && !mags) { if (e.dataTransfer.files.length) toast("erro", "Solte apenas arquivos .torrent"); return; }
+  const n = await enviar(mags, fs, "");
+  if (n) toast("ok", `${n} torrent(s) adicionado(s)`);
+});
+
+// colar magnet em qualquer lugar
+addEventListener("paste", e => {
+  if (e.target.closest("input, textarea") || $("dialog[open]") || playerAberto()) return;
+  const t = (e.clipboardData.getData("text") || "").trim();
+  if (/^magnet:\?/i.test(t) || /^[0-9a-f]{40}$/i.test(t)) { e.preventDefault(); abrirAdicionar(t); }
+});
+
+// =================== Configurações ===================
+function abrirConfig() {
+  const c = S.config || {};
+  $("#cfgPasta").value = c.pasta || ""; $("#cfgDown").value = c.limite_download ?? 0; $("#cfgUp").value = c.limite_upload ?? 0;
+  $("#cfgCon").value = c.conexoes ?? 2000; $("#cfgSim").value = c.simultaneos ?? 5; $("#cfgPorta").value = c.porta ?? 6881;
+  $("#cfgSemear").checked = !!c.semear; $("#cfgTrk").checked = !!c.trackers_extras;
+  aplicarTema(temaAtual());
+  bootInicial = null;
+  chamarSilencioso("inicio_windows").then(r => { if (r) { bootInicial = r.ativo; $("#cfgBoot").checked = r.ativo; } });
+  $("#dlgCfg").showModal();
+}
+let bootInicial = null;
+$("#btnConfig").onclick = abrirConfig;
+$("#cfgPastaBtn").onclick = async () => { const r = await chamar("escolher_pasta", $("#cfgPasta").value); if (r && r.pasta) $("#cfgPasta").value = r.pasta; };
+$("#cfgOk").onclick = async () => {
+  const n = id => Math.max(0, parseInt($(id).value, 10) || 0);
+  const r = await chamar("salvar_config", {
+    pasta: $("#cfgPasta").value.trim(), limite_download: n("#cfgDown"), limite_upload: n("#cfgUp"),
+    conexoes: Math.max(50, n("#cfgCon")), simultaneos: Math.max(1, n("#cfgSim")), porta: Math.min(65535, Math.max(1024, n("#cfgPorta"))),
+    semear: $("#cfgSemear").checked, trackers_extras: $("#cfgTrk").checked,
+  });
+  const boot = $("#cfgBoot").checked;
+  if (r && bootInicial !== null && boot !== bootInicial && !(await chamar("definir_inicio_windows", boot))) return;
+  if (r) { $("#dlgCfg").close(); toast("ok", "Configurações salvas"); refresh(); }
+};
+
+// fechar diálogos
+$$("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+$$("dialog").forEach(d => d.addEventListener("click", e => { if (e.target === d) d.close(); }));
+
+// =================== Player ===================
+const P = { id: null, lista: [], legExt: [], atual: null, nome: "", tipo: "", info: null, modo: "direto", audio: null,
+  offset: 0, url: "", turl: "", eurl: "", leg: null, trilha: null, local: false, grupo: "", seq: 0, inicio: 0,
+  alvo: null, timerIdle: 0, timerInfo: 0, timerOsd: 0, timerBusca: 0, salvoEm: 0, avisoChecado: false, cheia: false };
+const pv = $("#pVideo");
+const playerAberto = () => $("#player").classList.contains("show");
+const tempo = () => (P.modo === "converter" ? P.offset : 0) + (pv.currentTime || 0);
+const tempoVisivel = () => P.alvo ?? tempo();
+const duracao = () => (P.info && P.info.duracao) || (isFinite(pv.duration) ? pv.duration : 0);
+const arquivoAtual = () => P.lista.find(a => a.i === P.atual);
+const IDIOMAS = { por: "Português", pt: "Português", pob: "Português", eng: "Inglês", en: "Inglês", spa: "Espanhol", es: "Espanhol",
+  jpn: "Japonês", ja: "Japonês", ind: "Indonésio", fre: "Francês", fra: "Francês", ger: "Alemão", deu: "Alemão", ita: "Italiano",
+  kor: "Coreano", chi: "Chinês", zho: "Chinês", rus: "Russo", hin: "Hindi", ara: "Árabe", und: "" };
+const nomeIdioma = c => IDIOMAS[(c || "").toLowerCase()] ?? (c || "").toUpperCase();
+const canais = n => n >= 8 ? "7.1" : n >= 6 ? "5.1" : n === 2 ? "estéreo" : n === 1 ? "mono" : n + "ch";
+const rotuloAudio = a => `${a.titulo || nomeIdioma(a.idioma) || "Faixa " + a.idx} · ${a.codec.toUpperCase()} ${canais(a.canais)}`;
+const fmtTempo = s => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+
+async function abrirPlayer(id, indice = null) {
+  const r = await chamar("midias", id); if (!r) return;
+  if (!r.arquivos.length) { toast("erro", "Este torrent não tem arquivos de vídeo ou áudio"); return; }
+  Object.assign(P, { id, lista: r.arquivos, legExt: r.legendas, local: !!r.local, grupo: r.nome });
+  if (indice == null) {
+    const videos = r.arquivos.filter(a => a.tipo === "video");
+    indice = (videos.length ? videos.reduce((a, b) => b.tamanho > a.tamanho ? b : a) : r.arquivos[0]).i;
+  }
+  fecharMenu();
+  try { const v = localStorage.getItem("vol"); if (v != null) pv.volume = +v; } catch (e) {}
+  $("#pVol").value = pv.volume;
+  $("#player").classList.add("show");
+  acordarPlayer();
+  clearInterval(P.timerInfo); P.timerInfo = setInterval(atualizarInfoPlayer, 2000);
+  await tocar(indice);
+}
+
+async function tocar(indice) {
+  salvarPosicao();
+  pararVideo();
+  const seq = ++P.seq;
+  Object.assign(P, { atual: indice, info: null, leg: null, alvo: null, avisoChecado: false, offset: 0, modo: "direto" });
+  aplicarLegenda();
+  $("#pAviso").classList.remove("show");
+  mostrarCentro("analisando");
+  const p = await chamar("preparar_reproducao", P.id, indice);
+  if (seq !== P.seq) return;
+  if (!p) { mostrarCentro(null); return; }
+  Object.assign(P, { url: p.url, turl: p.turl, eurl: p.eurl, nome: p.nome, tipo: p.tipo });
+  $("#pTitulo").textContent = p.nome;
+  const t = tor(P.id);
+  $("#pSub").textContent = P.local ? "Arquivo do computador" : (t ? t.nome : P.grupo || "");
+  $("#pProx").style.display = proximoIndice() != null ? "" : "none";
+  const a = await chamar("analisar", P.id, indice);
+  if (seq !== P.seq) return;
+  P.info = a;
+  montarMenus();
+  if (a && a.modo === "incompativel") { mostrarCentro("erro", a.motivo); return; }
+  P.audio = a ? a.padrao_audio : null;
+  P.modo = a && a.modo === "converter" ? "converter" : "direto";
+  let ini = 0; try { ini = +localStorage.getItem(chavePos()) || 0; } catch (e) {}
+  const d = duracao();
+  if (ini < 10 || (d && ini > d - 15)) ini = 0;
+  if (ini) osd(`Continuando de ${fmtTempo(ini)}`, 2500);
+  await carregar(ini);
+  montarMenus(); legendaForcadaAutomatica();
+}
+
+async function carregar(t) {
+  const seq = ++P.seq;
+  mostrarCentro("carregando");
+  if (P.modo === "direto") {
+    P.offset = 0; P.inicio = t;
+    if (pv.getAttribute("src") !== P.url) pv.src = P.url;
+    else if (t) pv.currentTime = t;
+  } else {
+    // o servidor busca exatamente t; ponto_de_corte diz onde essa busca realmente começa (relógio/legendas)
+    t = t > 0.5 ? +t.toFixed(3) : 0;
+    let k = 0;
+    if (t) { const r = await chamarSilencioso("ponto_de_corte", P.id, P.atual, t); k = r ? r.t : t; }
+    if (seq !== P.seq) return;
+    P.offset = k;
+    pv.src = `${P.turl}?ss=${t.toFixed(3)}&a=${P.audio ?? ""}`;
+  }
+  P.alvo = null;
+  aplicarLegenda();
+  pv.play().catch(() => {});
+}
+pv.addEventListener("loadedmetadata", () => {
+  if (P.modo === "direto" && P.inicio > 0) { if (P.inicio < pv.duration - 15) pv.currentTime = P.inicio; P.inicio = 0; }
+});
+
+function buscar(t, imediato = false) {
+  const d = duracao();
+  t = Math.max(0, d ? Math.min(t, d - 1) : t);
+  if (P.modo === "direto") { P.alvo = null; pv.currentTime = t; desenharBarra(); return; }
+  P.alvo = t; desenharBarra();
+  clearTimeout(P.timerBusca);
+  P.timerBusca = setTimeout(() => { if (P.alvo != null) carregar(P.alvo); }, imediato ? 0 : 450);
+}
+const pular = s => { buscar(tempoVisivel() + s); osd((s > 0 ? "+" : "") + s + "s · " + fmtTempo(tempoVisivel())); };
+
+const recodificando = () => !!(P.info && P.info.video && P.info.video.recodificar);
+function pararVideo() { pv.pause(); pv.removeAttribute("src"); pv.load(); }
+
+async function fecharPlayer() {
+  if (!playerAberto()) return;
+  salvarPosicao();
+  P.seq++;
+  if (P.cheia) await telaCheia(false);
+  pararVideo();
+  $("#player").classList.remove("show", "idle");
+  $$(".p-pop").forEach(x => x.classList.remove("show"));
+  clearInterval(P.timerInfo); clearTimeout(P.timerBusca);
+  P.id = null; P.leg = null; aplicarLegenda();
+}
+
+const proximoIndice = () => {
+  const k = P.lista.findIndex(a => a.i === P.atual);
+  return k >= 0 && k < P.lista.length - 1 ? P.lista[k + 1].i : null;
+};
+
+// --- tela cheia de verdade: a janela nativa passa a ocupar o monitor inteiro
+async function telaCheia(ativar = !P.cheia) {
+  const r = await chamarSilencioso("tela_cheia", ativar);
+  if (r) P.cheia = r.ativo;
+  $("#pCheia").innerHTML = icon(P.cheia ? "fullx" : "full");
+  $("#pCheia").title = P.cheia ? "Sair da tela cheia (F / Esc)" : "Tela cheia (F)";
+  acordarPlayer();
+}
+$("#pCheia").onclick = () => telaCheia();
+pv.addEventListener("dblclick", e => { e.preventDefault(); telaCheia(); });
+
+// --- posição salva ("continuar de onde parou")
+const chavePos = () => `pos:${P.id}:${P.atual}`;
+function salvarPosicao() {
+  const d = duracao(), t = tempo();
+  if (!P.id || P.atual == null || !d || P.alvo != null || !pv.getAttribute("src")) return;
+  try {
+    if (t > 10 && t < d - 15) localStorage.setItem(chavePos(), String(Math.floor(t)));
+    else localStorage.removeItem(chavePos());
+  } catch (e) {}
+}
+pv.addEventListener("timeupdate", () => {
+  if (Date.now() - P.salvoEm > 5000) { P.salvoEm = Date.now(); salvarPosicao(); }
+  verificarAudio(); desenharBarra();
+});
+pv.addEventListener("ended", () => {
+  try { localStorage.removeItem(chavePos()); } catch (e) {}
+  const prox = proximoIndice();
+  if (prox != null) { osd("Próximo arquivo…", 1500); tocar(prox); }
+});
+
+// --- barra de tempo
+function desenharBarra() {
+  const d = duracao(), t = tempoVisivel();
+  let buf = 0;
+  if (P.modo === "converter") { if (pv.buffered.length) buf = P.offset + pv.buffered.end(pv.buffered.length - 1); }
+  else for (let i = 0; i < pv.buffered.length; i++) if (pv.buffered.start(i) <= pv.currentTime + 0.5) buf = Math.max(buf, pv.buffered.end(i));
+  const pc = d ? Math.min(100, t / d * 100) : 0;
+  $("#pProg").style.width = pc + "%"; $("#pKnob").style.left = pc + "%";
+  $("#pBuf").style.width = (d ? Math.min(100, buf / d * 100) : 0) + "%";
+  $("#pTempo").textContent = `${fmtTempo(t)} / ${d ? fmtTempo(d) : "--:--"}`;
+}
+setInterval(() => { if (playerAberto()) desenharBarra(); }, 500);
+const seek = $("#pSeek");
+const tempoNoX = x => { const r = seek.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left) / r.width)) * duracao(); };
+seek.addEventListener("pointermove", e => {
+  const r = seek.getBoundingClientRect(), tip = $("#pTip");
+  tip.textContent = fmtTempo(tempoNoX(e.clientX));
+  tip.style.left = Math.max(24, Math.min(r.width - 24, e.clientX - r.left)) + "px";
+  if (seek.classList.contains("drag")) { P.alvo = tempoNoX(e.clientX); desenharBarra(); }
+});
+seek.addEventListener("pointerdown", e => { if (!duracao()) return; seek.setPointerCapture(e.pointerId); seek.classList.add("drag"); P.alvo = tempoNoX(e.clientX); desenharBarra(); });
+seek.addEventListener("pointerup", e => {
+  if (!seek.classList.contains("drag")) return;
+  seek.classList.remove("drag");
+  buscar(tempoNoX(e.clientX), true);
+});
+
+// --- botões
+const alternarPlay = () => { if (!pv.getAttribute("src")) return; pv.paused ? pv.play().catch(() => {}) : pv.pause(); };
+$("#pPlay").onclick = alternarPlay;
+pv.addEventListener("click", alternarPlay);
+const iconePlay = () => { $("#pPlay").innerHTML = icon(pv.paused ? "play" : "pause"); };
+pv.addEventListener("play", iconePlay); pv.addEventListener("pause", iconePlay);
+$("#pVolta").onclick = () => pular(-10);
+$("#pAvanca").onclick = () => pular(10);
+const iconeVol = () => { $("#pMudo").innerHTML = icon(pv.muted || pv.volume === 0 ? "mute" : "vol"); };
+pv.addEventListener("volumechange", () => { iconeVol(); $("#pVol").value = pv.muted ? 0 : pv.volume; try { localStorage.setItem("vol", pv.volume); } catch (e) {} });
+$("#pMudo").onclick = () => { pv.muted = !pv.muted; };
+$("#pVol").oninput = e => { pv.volume = +e.target.value; pv.muted = pv.volume === 0; };
+$("#pVelPop").innerHTML = [0.5, 0.75, 1, 1.25, 1.5, 2].map(v => `<button data-v="${v}" class="${v === 1 ? "on" : ""}">${v === 1 ? "Normal" : v + "x"}</button>`).join("");
+$("#pVelPop").onclick = e => { const b = e.target.closest("button"); if (!b) return; pv.playbackRate = +b.dataset.v; $("#pVelPop").classList.remove("show"); };
+pv.addEventListener("ratechange", () => {
+  $("#pVelBtn").textContent = pv.playbackRate + "x";
+  $$("#pVelPop button").forEach(b => b.classList.toggle("on", +b.dataset.v === pv.playbackRate));
+});
+
+// --- estados: analisando / carregando / aguardando / erro
+function mostrarCentro(tipo, msg = "") {
+  const c = $("#pCentro"), box = $("#pCentroBox");
+  if (!tipo) { c.classList.remove("show"); return; }
+  const arq = arquivoAtual(), baixando = !P.local && arq && arq.progresso < 1;
+  if (tipo === "erro") {
+    const pronto = !arq || arq.progresso >= 1;
+    box.innerHTML = `${icon("alert")}<b style="display:block;margin-top:6px">Não foi possível reproduzir aqui</b>
+      <p>${esc(msg || "Formato não suportado pelo player interno.")} Use o player do Windows (ex.: VLC).${
+      pronto ? "" : "<br>O player externo fica disponível quando o arquivo terminar de baixar."}</p>
+      ${pronto ? `<button class="p-btn" id="pErroExt">${icon("ext")}Abrir no player externo</button>` : ""}`;
+    const b = $("#pErroExt"); if (b) b.onclick = abrirExterno;
+  } else {
+    const txt = { analisando: "Analisando arquivo…", carregando: P.modo === "converter" ? (recodificando() ? "Convertendo vídeo…" : "Preparando áudio…") : "Carregando…", aguardando: "Aguardando dados…" }[tipo];
+    box.innerHTML = `<div class="spin"></div><p>${txt}${baixando ? "<br>Baixando este trecho com prioridade máxima." : ""}</p>`;
+  }
+  c.classList.add("show");
+}
+pv.addEventListener("waiting", () => mostrarCentro("aguardando"));
+["playing", "canplay"].forEach(ev => pv.addEventListener(ev, () => { if (!pv.error) mostrarCentro(null); }));
+pv.addEventListener("error", () => {
+  if (!pv.getAttribute("src")) return;
+  mostrarCentro("erro", P.modo === "converter" ? "Falha ao converter este arquivo." : "");
+});
+
+// --- sem FFmpeg: avisa quando o vídeo toca mas o áudio não é decodificado
+function verificarAudio() {
+  if (P.avisoChecado || P.modo !== "direto" || P.tipo !== "video" || pv.currentTime < 4 || pv.paused) return;
+  P.avisoChecado = true;
+  if (pv.webkitAudioDecodedByteCount === 0 && !pv.muted) $("#pAviso").classList.add("show");
+}
+$("#pAvisoX").onclick = () => $("#pAviso").classList.remove("show");
+$("#pAvisoExt").onclick = abrirExterno;
+
+async function abrirExterno() {
+  const arq = arquivoAtual();
+  if (arq && arq.progresso < 1 && !confirm("O arquivo ainda não terminou de baixar e pode não abrir corretamente no player externo. Abrir mesmo assim?")) return;
+  pv.pause();
+  if (P.cheia) await telaCheia(false);
+  await chamar("abrir_arquivo", P.id, P.atual);
+}
+$("#pExterno").onclick = abrirExterno;
+
+// --- informações (progresso do download / conversão)
+async function atualizarInfoPlayer() {
+  if (!P.id) return;
+  if (!P.local) {
+    const r = await chamarSilencioso("midias", P.id);
+    if (r) { const map = new Map(r.arquivos.map(a => [a.i, a])); P.lista = P.lista.map(a => map.get(a.i) || a); }
+  }
+  const arq = arquivoAtual(), t = tor(P.id);
+  if (!arq) return;
+  $("#pInfo").textContent = P.local ? "" : arq.progresso >= 1 ? `Completo · ${fmtB(arq.tamanho)}`
+    : `Baixado ${pct(arq.progresso)}${t && t.down ? ` · ↓ ${fmtB(t.down)}/s` : ""}`;
+  const au = P.info && P.info.audios.find(x => x.idx === P.audio);
+  const chip = $("#pModo");
+  if (P.modo === "converter" && recodificando()) {
+    chip.textContent = `Vídeo ${P.info.video.codec.toUpperCase()} → H.264 (${P.info.recodificar_em || "CPU"})`;
+    chip.title = "O player interno não decodifica este formato: o FFmpeg converte o vídeo em tempo real, como o VLC faz.";
+    chip.style.display = "";
+  } else if (P.modo === "converter" && au) {
+    chip.textContent = au.ok ? "Faixa alternativa" : `Áudio ${au.codec.toUpperCase()} ${canais(au.canais)} → AAC ${au.canais >= 6 ? "5.1" : "estéreo"}`;
+    chip.title = "O vídeo é reproduzido sem perdas; só o áudio é convertido em tempo real pelo FFmpeg.";
+    chip.style.display = "";
+  } else chip.style.display = "none";
+  if ($("#pArqPop").classList.contains("show")) montarArquivos();
+}
+
+// --- menus
+function montarMenus() { montarArquivos(); montarAudios(); montarLegendas(); atualizarInfoPlayer(); }
+function montarArquivos() {
+  $("#pArqBtn").parentElement.style.display = P.lista.length > 1 ? "" : "none";
+  $("#pArqPop").innerHTML = P.lista.map(a => `<button data-i="${a.i}" class="${a.i === P.atual ? "on" : ""}" title="${esc(a.caminho)}">
+    ${icon(a.tipo === "audio" ? "music" : "film")}<span class="n">${esc(a.nome)}</span><span class="tag">${a.progresso >= 1 ? fmtB(a.tamanho) : pct(a.progresso)}</span></button>`).join("");
+}
+$("#pArqPop").onclick = e => { const b = e.target.closest("button"); if (!b) return; $("#pArqPop").classList.remove("show"); tocar(+b.dataset.i); };
+
+function montarAudios() {
+  const auds = (P.info && P.info.audios) || [];
+  $("#pAudBtn").parentElement.style.display = auds.length > 1 ? "" : "none";
+  const atual = auds.find(a => a.idx === P.audio);
+  $("#pAudTxt").textContent = atual ? (nomeIdioma(atual.idioma) || "").slice(0, 3).toUpperCase() : "";
+  $("#pAudPop").innerHTML = auds.map(a => `<button data-a="${a.idx}" class="${a.idx === P.audio ? "on" : ""}"><span class="n">${esc(rotuloAudio(a))}</span></button>`).join("");
+}
+$("#pAudPop").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  $("#pAudPop").classList.remove("show");
+  const idx = +b.dataset.a; if (idx === P.audio) return;
+  const t = tempoVisivel(), a = P.info;
+  P.audio = idx;
+  P.modo = a.modo === "direto" && idx === a.audios[0].idx ? "direto" : "converter";
+  pararVideo(); carregar(t); montarMenus();
+  osd("Áudio: " + rotuloAudio(a.audios.find(x => x.idx === idx)), 2000);
+};
+
+function opcoesLegenda() {
+  const arq = arquivoAtual(), completo = !arq || arq.progresso >= 1;
+  const ops = P.legExt.map(l => ({ chave: "x:" + l.url, nome: l.nome, url: l.url }));
+  for (const l of (P.info && P.info.legendas) || []) {
+    const nome = (l.titulo || nomeIdioma(l.idioma) || "Legenda " + l.idx) + (l.forcada && !/forc/i.test(l.titulo) ? " (forçada)" : "");
+    ops.push({ chave: "e:" + l.idx, nome, url: `${P.eurl}?s=${l.idx}`, embutida: true, bloqueada: !completo,
+               forcada: l.forcada || /forc/i.test(l.titulo || ""), idioma: l.idioma });
+  }
+  return ops;
+}
+function montarLegendas() {
+  const ops = opcoesLegenda();
+  $("#pLegBtn").classList.toggle("on", !!P.leg);
+  const local = P.leg && P.leg.chave.startsWith("f:")
+    ? `<button data-k="${esc(P.leg.chave)}" class="on"><span class="n">${esc(P.leg.nome)}</span><span class="tag">arquivo</span></button>` : "";
+  $("#pLegPop").innerHTML = `<button data-k="" class="${!P.leg ? "on" : ""}">Desativadas</button>
+    ${ops.map(o => `<button data-k="${esc(o.chave)}" class="${P.leg && P.leg.chave === o.chave ? "on" : ""}" ${o.bloqueada ? "disabled style='opacity:.45'" : ""}>
+      <span class="n">${esc(o.nome)}</span>${o.embutida ? `<span class="tag">${o.bloqueada ? "ao concluir" : "embutida"}</span>` : ""}</button>`).join("")}
+    ${local}<hr><button data-k="carregar">${icon("file")}Carregar arquivo .srt / .vtt…</button>`;
+}
+$("#pLegPop").onclick = e => {
+  const b = e.target.closest("button"); if (!b || b.disabled) return;
+  $("#pLegPop").classList.remove("show");
+  const k = b.dataset.k;
+  if (k === "carregar") { $("#pLegFile").click(); return; }
+  if (!k) { escolherLegenda(null); return; }
+  if (P.leg && P.leg.chave === k) return;
+  const o = opcoesLegenda().find(x => x.chave === k); if (o) escolherLegenda(o);
+};
+async function escolherLegenda(o, silencioso = false) {
+  if (!o) { P.leg = null; aplicarLegenda(); montarLegendas(); osd("Legendas desativadas"); return; }
+  let txt = o.texto;
+  if (txt == null) {
+    if (!silencioso) osd(o.embutida ? "Extraindo legenda…" : "Carregando legenda…", 15000);
+    try { const r = await fetch(o.url); txt = await r.text(); if (!r.ok) throw new Error(txt); }
+    catch (e) { if (!silencioso) toast("erro", "Legenda: " + (e.message || e)); return; }
+  }
+  P.leg = { chave: o.chave, nome: o.nome, cues: lerVTT(txt) };
+  aplicarLegenda(); montarLegendas();
+  if (!silencioso) osd(`Legenda: ${o.nome}`, 1500);
+}
+function legendaForcadaAutomatica() {
+  // filme dublado com legenda "forçada" (placas e falas em outro idioma) no mesmo idioma do áudio: liga sozinha
+  const au = P.info && P.info.audios.find(x => x.idx === P.audio);
+  const f = au && opcoesLegenda().find(o => o.forcada && !o.bloqueada && o.idioma === au.idioma);
+  if (f && !P.leg) escolherLegenda(f, true);
+}
+$("#pLegFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const buf = await f.arrayBuffer();
+  let txt = new TextDecoder("utf-8").decode(buf);
+  if (txt.includes("�")) txt = new TextDecoder("windows-1252").decode(buf);  // legendas antigas em ANSI
+  escolherLegenda({ chave: "f:" + f.name, nome: f.name, texto: txt });
+};
+function lerVTT(txt) {
+  const tm = s => s.trim().replace(",", ".").split(":").reduce((acc, x) => acc * 60 + parseFloat(x), 0);
+  const out = [];
+  for (const bloco of txt.replace(/^﻿/, "").replace(/\r\n?/g, "\n").split(/\n{2,}/)) {
+    const linhas = bloco.split("\n"), k = linhas.findIndex(l => l.includes("-->"));
+    if (k < 0) continue;
+    const [a, b] = linhas[k].split("-->");
+    const texto = linhas.slice(k + 1).join("\n").replace(/\{\\[^}]*\}/g, "").trim();
+    if (texto) out.push({ s: tm(a), e: tm(b.trim().split(/\s+/)[0]), t: texto });
+  }
+  return out;
+}
+function aplicarLegenda() {
+  if (!P.trilha) P.trilha = pv.addTextTrack("subtitles", "Legenda", "pt");
+  const tr = P.trilha;
+  tr.mode = "hidden";
+  while (tr.cues && tr.cues.length) tr.removeCue(tr.cues[0]);
+  if (!P.leg) { tr.mode = "disabled"; return; }
+  const off = P.modo === "converter" ? P.offset : 0;
+  for (const c of P.leg.cues) {
+    const s = c.s - off, e = c.e - off;
+    if (e > 0) tr.addCue(new VTTCue(Math.max(0, s), e, c.t));
+  }
+  tr.mode = "showing";
+}
+function alternarLegenda() {
+  const ops = opcoesLegenda().filter(o => !o.bloqueada);
+  if (!ops.length) { osd("Nenhuma legenda — carregue um .srt pelo menu", 2000); return; }
+  const k = P.leg ? ops.findIndex(o => o.chave === P.leg.chave) : -1;
+  escolherLegenda(k + 1 >= ops.length ? null : ops[k + 1]);
+}
+
+const ligarPop = (btn, pop) => { btn.onclick = e => {
+  e.stopPropagation();
+  const abrir = !$(pop).classList.contains("show");
+  $$(".p-pop").forEach(x => x.classList.remove("show"));
+  if (abrir) { if (pop === "#pArqPop") montarArquivos(); if (pop === "#pLegPop") montarLegendas(); $(pop).classList.add("show"); }
+  acordarPlayer();
+}; };
+ligarPop($("#pArqBtn"), "#pArqPop"); ligarPop($("#pAudBtn"), "#pAudPop"); ligarPop($("#pLegBtn"), "#pLegPop"); ligarPop($("#pVelBtn"), "#pVelPop");
+$("#player").addEventListener("click", e => { if (!e.target.closest(".p-sel")) $$(".p-pop").forEach(x => x.classList.remove("show")); });
+$("#pFechar").onclick = fecharPlayer;
+$("#pProx").onclick = () => { const p = proximoIndice(); if (p != null) tocar(p); };
+
+// --- auto-ocultar controles
+function acordarPlayer() {
+  $("#player").classList.remove("idle");
+  clearTimeout(P.timerIdle);
+  P.timerIdle = setTimeout(() => {
+    if (!pv.paused && !$(".p-pop.show") && !$(".p-bottom:hover") && !$(".p-top:hover")) $("#player").classList.add("idle");
+  }, 2800);
+}
+["mousemove", "mousedown", "keydown"].forEach(ev => $("#player").addEventListener(ev, acordarPlayer));
+pv.addEventListener("pause", acordarPlayer);
+
+function osd(txt, ms = 900) {
+  const o = $("#pOsd"); o.textContent = txt; o.classList.add("show");
+  clearTimeout(P.timerOsd); P.timerOsd = setTimeout(() => o.classList.remove("show"), ms);
+}
+function teclaPlayer(e) {
+  if (e.target.closest("input[type=range]") && e.key.startsWith("Arrow")) return;
+  const k = e.key.toLowerCase();
+  if (k === "escape") {
+    e.preventDefault();
+    if ($(".p-pop.show")) $$(".p-pop").forEach(x => x.classList.remove("show"));
+    else if (P.cheia) telaCheia(false); else fecharPlayer();
+  }
+  else if (k === " " || k === "k") { e.preventDefault(); alternarPlay(); }
+  else if (k === "arrowright") { e.preventDefault(); pular(e.shiftKey ? 60 : 10); }
+  else if (k === "arrowleft") { e.preventDefault(); pular(e.shiftKey ? -60 : -10); }
+  else if (k === "arrowup") { e.preventDefault(); pv.muted = false; pv.volume = Math.min(1, pv.volume + .1); osd(`Volume ${Math.round(pv.volume * 100)}%`); }
+  else if (k === "arrowdown") { e.preventDefault(); pv.volume = Math.max(0, pv.volume - .1); osd(`Volume ${Math.round(pv.volume * 100)}%`); }
+  else if (k === "m") { pv.muted = !pv.muted; osd(pv.muted ? "Mudo" : "Som ativado"); }
+  else if (k === "f" || k === "f11") { e.preventDefault(); telaCheia(); }
+  else if (k === "c") alternarLegenda();
+  else if (k === "n") { const p = proximoIndice(); if (p != null) tocar(p); }
+  else if (k === ">" || k === ".") { pv.playbackRate = Math.min(3, +(pv.playbackRate + .25).toFixed(2)); osd(`Velocidade ${pv.playbackRate}x`); }
+  else if (k === "<" || k === ",") { pv.playbackRate = Math.max(.25, +(pv.playbackRate - .25).toFixed(2)); osd(`Velocidade ${pv.playbackRate}x`); }
+}
+addEventListener("beforeunload", salvarPosicao);
+$("#btnVideo").onclick = async () => { const r = await chamar("escolher_video"); if (r && r.id) abrirPlayer(r.id); };
+
+// =================== Teclado ===================
+addEventListener("keydown", e => {
+  if (playerAberto()) { teclaPlayer(e); return; }
+  if ($("dialog[open]")) return;
+  const emCampo = e.target.closest("input, textarea, select");
+  if (e.ctrlKey && e.key.toLowerCase() === "n") { e.preventDefault(); abrirAdicionar(); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); $("#busca").focus(); return; }
+  if (e.ctrlKey && e.key === ",") { e.preventDefault(); abrirConfig(); return; }
+  if (emCampo) { if (e.key === "Escape") e.target.blur(); return; }
+  if (e.key === "Escape") { fecharMenu(); if (sel.size) { sel.clear(); renderLista(); } fecharDetalhe(); }
+  else if (e.key === "Delete" && sel.size) pedirRemocao([...sel]);
+  else if (e.key === " " && sel.size) { e.preventDefault(); acao("toggle", [...sel]); }
+  else if (e.ctrlKey && e.key.toLowerCase() === "a") { e.preventDefault(); sel = new Set(visiveis.map(t => t.id)); renderLista(); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const ids = visiveis.map(t => t.id); if (!ids.length) return;
+    let i = ids.indexOf(foco ?? ancora); i = i < 0 ? 0 : Math.max(0, Math.min(ids.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)));
+    selecionar(ids[i]); linhas.get(ids[i])?.scrollIntoView({ block: "nearest" });
+  }
+});
+addEventListener("resize", desenharGrafico);
+
+// =================== Início ===================
+function iniciar() { api = window.pywebview.api; poll(); }
+if (window.pywebview && window.pywebview.api) iniciar();
+else addEventListener("pywebviewready", iniciar, { once: true });
+</script>
+</body>
+</html>
