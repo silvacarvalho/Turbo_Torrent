@@ -14,7 +14,11 @@ que a busca agrupou (busca.py) é procurada pelo título em catálogos abertos:
 
 A Wikidata quase não tem classificação de séries: para elas, em geral, só o gênero.
 
+Também monta a lista de títulos de um gênero e/ou classificação, sem busca digitada
+(explorar): os mais populares do catálogo Cinemeta, com a classificação da mesma tabela.
+
 Teste isolado:       python metadados.py "duna" [categoria]
+Lista de títulos:    python metadados.py --explorar filme Ação 16
 Renovar a tabela:    python metadados.py --atualizar
 """
 
@@ -29,6 +33,7 @@ import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, wait
+from itertools import zip_longest
 from pathlib import Path
 
 import busca
@@ -77,6 +82,16 @@ GENEROS = {
     "sport": "Esporte", "talk-show": "Talk show", "thriller": "Suspense", "war": "Guerra",
     "western": "Faroeste", "adult": "Adulto",
 }
+
+# lista de títulos (explorar): gêneros que os catálogos "Popular" do Cinemeta aceitam
+_GEN_FILMES = ("Action", "Adventure", "Animation", "Biography", "Comedy", "Crime", "Documentary", "Drama",
+               "Family", "Fantasy", "History", "Horror", "Mystery", "Romance", "Sci-Fi", "Sport",
+               "Thriller", "War", "Western")
+GENEROS_CATALOGO = {"movie": _GEN_FILMES, "series": _GEN_FILMES + ("Reality-TV", "Talk-Show", "Game-Show")}
+CATALOGO_TTL = 6 * 3600      # páginas do catálogo guardadas na memória por 6 h
+EXP_ALVO = 40                # títulos que bastam para uma página da lista
+EXP_RODADAS = 4              # páginas (de 50) lidas de cada catálogo por pedido, no máximo
+EXP_PRAZO = 15               # segundos por pedido
 
 
 # --------------------------------------------------------------------------- #
@@ -427,6 +442,129 @@ def obter(obras: list, categoria: str = "tudo") -> dict:
 
 
 # --------------------------------------------------------------------------- #
+# Explorar: lista de títulos por gênero e classificação, sem busca digitada
+# --------------------------------------------------------------------------- #
+_cache_catalogo: dict[str, tuple[float, tuple]] = {}
+
+
+def generos_explorar() -> dict:
+    """Gêneros (em português) que a lista de títulos oferece em cada categoria."""
+    pt = {tipo: [_genero_pt(g) for g in gs] for tipo, gs in GENEROS_CATALOGO.items()}
+    return {"tudo": list(dict.fromkeys(pt["movie"] + pt["series"])), "filme": pt["movie"], "serie": pt["series"],
+            "anime": [g for g in pt["movie"] if g != _genero_pt("Animation")]}
+
+
+def _titulo_catalogo(m: dict, tipo: str, genero: str | None) -> dict | None:
+    imdb = str(m.get("imdb_id") or m.get("id") or "")
+    if not RE_IMDB.fullmatch(imdb) or not m.get("name"):
+        return None
+    gens = m.get("genres") or m.get("genre") or []
+    gens = [str(g) for g in gens if g][:6] if isinstance(gens, list) else []
+    if genero and genero not in gens:   # veio do catálogo deste gênero
+        gens.insert(0, genero)
+    classif, estimada, origem = _classificacao(imdb, gens)
+    ano = str(m.get("releaseInfo") or m.get("year") or "")[:12]
+    nota = str(m.get("imdbRating") or "")
+    poster = str(m.get("poster") or "")
+    return {"imdb": imdb, "tipo": "serie" if tipo == "series" else "filme", "nome": str(m["name"])[:200],
+            "ano": ano, "ano_ini": _ano_de(ano), "generos": list(dict.fromkeys(_genero_pt(g) for g in gens)),
+            "classificacao": classif, "estimada": estimada, "origem": origem,
+            "nota": nota if re.fullmatch(r"\d{1,2}(\.\d)?", nota) else "",
+            "poster": poster if poster.startswith("https://") else "",
+            "descricao": " ".join(str(m.get("description") or "").split())[:500],
+            # anime = animação japonesa. O Japão tem de ser o 1º país: nos filmes da Pixar e da
+            # Disney ele também aparece, depois dos Estados Unidos
+            "anime": "Animation" in gens and str(m.get("country") or "").startswith("Japan")}
+
+
+def _catalogo(tipo: str, genero: str | None, skip: int) -> tuple[list[dict], int | None]:
+    """Uma página do catálogo "Popular" -> (títulos, skip da próxima página ou None no fim)."""
+    extra = "&".join(p for p in (f"genre={urllib.parse.quote(genero)}" if genero else "",
+                                 f"skip={skip}" if skip else "") if p)
+    url = f"{CINEMETA}/catalog/{tipo}/top{'/' + extra if extra else ''}.json"
+    with _lock:
+        v = _cache_catalogo.get(url)
+    if v and time.time() - v[0] < CATALOGO_TTL:
+        return v[1]
+    d = _json(url)
+    metas = [m for m in d.get("metas") or [] if isinstance(m, dict)]
+    r = ([t for t in (_titulo_catalogo(m, tipo, genero) for m in metas) if t],
+         skip + len(metas) if metas and d.get("hasMore") else None)
+    with _lock:
+        if len(_cache_catalogo) > 400:
+            _cache_catalogo.clear()
+        _cache_catalogo[url] = (time.time(), r)
+    return r
+
+
+def _fontes_explorar(categoria: str, generos: list[str]) -> list[tuple[str, str | None]]:
+    """Catálogos a percorrer: (tipo, gênero em inglês ou None = todos)."""
+    if categoria == "anime":    # anime = animação japonesa; os gêneros são filtrados depois
+        return [("series", "Animation"), ("movie", "Animation")]
+    tipos = {"filme": ["movie"], "serie": ["series"]}.get(categoria, ["movie", "series"])
+    fontes = []
+    for tipo in tipos:
+        do_pt = {_genero_pt(g): g for g in GENEROS_CATALOGO[tipo]}
+        fontes += [(tipo, do_pt[g]) for g in generos if g in do_pt] if generos else [(tipo, None)]
+    return fontes
+
+
+def explorar(categoria: str = "tudo", generos=None, classes=None, cursor=None) -> dict:
+    """Títulos mais populares de um ou mais gêneros (qualquer um deles) e/ou classificações.
+
+    classes: "L", "10" ... "18", e "?" para os sem classificação conhecida.
+    cursor: o "cursor" da resposta anterior, para continuar a lista (None = do começo).
+    Devolve {"titulos": [...], "cursor": {...} ou None no fim, "erro": texto ou None}."""
+    categoria = categoria if categoria in ("tudo", "filme", "serie", "anime") else "tudo"
+    generos = [g for g in (generos or []) if isinstance(g, str)][:12]
+    classes = {c for c in (classes or []) if c in CLASSES or c == "?"}
+    fontes = _fontes_explorar(categoria, generos)
+    cursor = cursor if isinstance(cursor, dict) else {}
+    pos: dict[str, int | None] = {}
+    for tipo, gen in fontes:
+        k = f"{tipo}|{gen or ''}"
+        v = cursor.get(k) if cursor else 0     # catálogo fora do cursor = já chegou ao fim
+        pos[k] = v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 100_000 else None
+    alvo = {f"{t}|{g or ''}": (t, g) for t, g in fontes}
+
+    def passa(t: dict) -> bool:
+        if categoria == "anime" and not (t["anime"] and (not generos or set(generos) & set(t["generos"]))):
+            return False
+        return not classes or (t["classificacao"] or "?") in classes
+
+    titulos, vistos, erro, falharam = [], set(), None, set()
+    inicio = time.time()
+    pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="explorar")
+    try:
+        for _ in range(EXP_RODADAS):
+            ativas = [k for k, p in pos.items() if p is not None and k not in falharam]
+            if not ativas or len(titulos) >= EXP_ALVO or time.time() - inicio > EXP_PRAZO:
+                break
+            futuros = {k: pool.submit(_catalogo, *alvo[k], pos[k]) for k in ativas}
+            paginas = []
+            for k, f in futuros.items():
+                try:
+                    itens, prox = f.result(timeout=max(1.0, EXP_PRAZO + 2 - (time.time() - inicio)))
+                except Exception as e:  # noqa: BLE001 - fica para o próximo pedido
+                    falharam.add(k)
+                    erro = erro or busca._msg_erro(e)
+                    continue
+                paginas.append(itens)
+                pos[k] = prox
+            # intercala os catálogos: o 1º de cada um, depois o 2º de cada um...
+            for linha in zip_longest(*paginas):
+                for t in linha:
+                    if t and t["imdb"] not in vistos and passa(t):
+                        vistos.add(t["imdb"])
+                        titulos.append(t)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    _renovar_tabela_se_antiga()
+    resto = {k: p for k, p in pos.items() if p is not None}
+    return {"titulos": titulos, "cursor": resto or None, "erro": None if titulos else erro}
+
+
+# --------------------------------------------------------------------------- #
 # Linha de comando
 # --------------------------------------------------------------------------- #
 def _main():
@@ -443,6 +581,19 @@ def _main():
         salvar_tabela(t, ARQ_TABELA)
         print(f"{sum(map(len, t['classind'].values()))} títulos com classificação indicativa, "
               f"{sum(map(len, t['mpa'].values()))} só com a americana -> {ARQ_TABELA}")
+        return
+    if sys.argv[1] == "--explorar":
+        args = sys.argv[2:]
+        cat = args.pop(0) if args and args[0] in ("tudo", "filme", "serie", "anime") else "tudo"
+        classes = [a.upper() for a in args if a.upper() in CLASSES or a == "?"]
+        generos = [a for a in args if a.upper() not in CLASSES and a != "?"]
+        t0 = time.time()
+        r = explorar(cat, generos, classes)
+        print(f"{len(r['titulos'])} títulos, {time.time() - t0:.1f} s, cursor: {r['cursor']}, erro: {r['erro']}")
+        for t in r["titulos"]:
+            c = (t["classificacao"] or "-") + ("*" if t["estimada"] else "")
+            print(f"[{c:>3}] {t['nome'][:45]:<45} {t['ano']:<10} {t['tipo']:<5} {'anime ' if t['anime'] else ''}"
+                  f"{', '.join(t['generos'])}")
         return
     r = busca.buscar(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else "tudo")
     t0 = time.time()

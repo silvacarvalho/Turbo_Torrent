@@ -202,6 +202,14 @@ class Api:
         return metadados.obter(obras, categoria)
 
     @seguro
+    def explorar_online(self, categoria="tudo", generos=None, classes=None, cursor=None):
+        return metadados.explorar(categoria, generos, classes, cursor)
+
+    @seguro
+    def generos_online(self):
+        return metadados.generos_explorar()
+
+    @seguro
     def abrir_link(self, url):
         url = str(url or "")
         if not url.lower().startswith(("https://", "http://")):
