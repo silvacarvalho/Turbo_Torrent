@@ -1,3 +1,2 @@
-
-./estado
-./__pycache__
+.estado/
+__pycache__/
