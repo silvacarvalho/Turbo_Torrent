@@ -15,12 +15,14 @@ import base64
 import functools
 import sys
 import warnings
+import webbrowser
 from pathlib import Path
 
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 import webview  # noqa: E402
 
+import busca  # noqa: E402
 from engine import Engine  # noqa: E402
 
 UI = Path(__file__).resolve().parent / "ui" / "index.html"
@@ -189,6 +191,17 @@ class Api:
         if not r:
             return {"id": None}
         return self._e.abrir_local(r[0] if isinstance(r, (list, tuple)) else r)
+
+    @seguro
+    def buscar_online(self, termo, categoria="tudo"):
+        return busca.buscar(termo, categoria)
+
+    @seguro
+    def abrir_link(self, url):
+        url = str(url or "")
+        if not url.lower().startswith(("https://", "http://")):
+            raise ValueError("link inválido")
+        webbrowser.open(url)
 
     @seguro
     def salvar_config(self, novos):

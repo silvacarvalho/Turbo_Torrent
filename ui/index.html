@@ -299,11 +299,85 @@ dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
 .tb button.mini-play { width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--accent); cursor: pointer; display: grid; place-items: center; }
 .tb button.mini-play:hover { background: var(--accent-soft); }
 
+/* ---------- Telas (downloads / busca online) ---------- */
+.view { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.view[hidden] { display: none; }
+.empty-btns { display: flex; gap: 8px; }
+
+/* ---------- Busca online ---------- */
+.search.web { max-width: none; height: 40px; }
+.search.web input { font-size: 14.5px; }
+.w-filtros { display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.w-filtros .seg button { padding: 4px 11px; }
+.w-filtros .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 20px; border: 1px solid var(--line);
+  background: var(--panel); cursor: pointer; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.chip:hover { color: var(--text); }
+.chip.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); font-weight: 600; }
+.w-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 18px; font-size: 12.5px; color: var(--muted); min-height: 36px; }
+.w-status b { color: var(--text); }
+.w-fonte-st { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; background: var(--gray-soft); font-size: 11.5px; }
+.w-fonte-st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.w-fonte-st.err { color: var(--err); background: var(--err-soft); cursor: help; }
+.w-fonte-st.err::before { background: var(--err); }
+.wcols, .wrow { display: grid; grid-template-columns: minmax(240px,1fr) 84px 64px 64px 86px 214px; align-items: center; gap: 12px; padding: 0 18px; }
+.wcols { height: 34px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .6px; color: var(--faint); font-weight: 600; border-bottom: 1px solid var(--line); flex: none; }
+.wcols span[data-s] { cursor: pointer; display: flex; align-items: center; }
+.wcols span[data-s]:hover { color: var(--muted); }
+.wcols span.sorted { color: var(--accent); }
+.wcols .r, .wrow .r { justify-content: flex-end; text-align: right; }
+#wLista { flex: 1; overflow-y: auto; padding: 6px 8px; }
+.wrow { min-height: 58px; padding: 7px 10px; border-radius: 9px; border: 1px solid transparent; }
+.wrow:hover { background: var(--hover); }
+.wrow.morto .nome { color: var(--muted); font-weight: 500; }
+.w-tags { display: flex; align-items: center; gap: 5px; margin-top: 4px; overflow: hidden; white-space: nowrap; }
+.w-tags .tag { flex: none; }
+.tag.q-4k { color: var(--purple); background: var(--purple-soft); font-weight: 600; }
+.tag.q-1080p, .tag.q-720p { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.tag.q-cam { color: var(--warn); background: var(--warn-soft); font-weight: 600; }
+.tag.pt { color: var(--ok); background: var(--ok-soft); font-weight: 600; }
+.tag.sus { color: var(--err); background: var(--err-soft); font-weight: 700; cursor: help; }
+.w-origem { font-size: 11.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; }
+.s-alto { color: var(--ok); font-weight: 600; } .s-medio { color: var(--warn); font-weight: 600; } .s-baixo { color: var(--faint); }
+.w-acoes { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
+.w-acoes .ic { width: 30px; height: 30px; border: 0; border-radius: 7px; background: none; cursor: pointer; display: grid; place-items: center; color: var(--muted); opacity: 0; transition: opacity .12s; }
+.wrow:hover .w-acoes .ic, .w-acoes .ic:focus-visible { opacity: 1; }
+.w-acoes .ic:hover { background: var(--panel); color: var(--text); }
+.w-acoes .btn { margin-left: 4px; min-width: 96px; justify-content: center; }
+.w-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: gira .8s linear infinite; margin-bottom: 8px; }
+.w-dica { font-size: 12px; color: var(--faint); max-width: 440px; }
+/* agrupamento: obra (série) > seção (temporada) > grupo (episódio/filme) > versões */
+.w-nome { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.w-nome > div { min-width: 0; flex: 1; }
+.wrow.n1 > .w-nome, .wrow.n1 > .w-cel-nome { padding-left: 26px; }
+.wrow.n2 > .w-nome, .wrow.n2 > .w-cel-nome { padding-left: 54px; }
+.w-seta { flex: none; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); }
+.w-seta svg.i { width: 14px; height: 14px; transition: transform .15s; }
+.aberto > .w-nome .w-seta svg.i, .w-secao.aberto .w-seta svg.i { transform: rotate(90deg); }
+.w-seta.vazio { visibility: hidden; }
+.wrow[data-k], .w-secao[data-k] { cursor: pointer; user-select: none; }
+.w-qtd { font-weight: 500; color: var(--faint); font-size: 12px; margin-left: 6px; }
+.wobra .nome { font-size: 14.5px; font-weight: 700; }
+.wobra .w-tags { color: var(--muted); font-size: 12px; }
+.w-secao { display: flex; align-items: center; gap: 4px; padding: 10px 10px 3px 36px; font-size: 11.5px; font-weight: 700;
+  letter-spacing: .5px; text-transform: uppercase; color: var(--faint); }
+.w-secao:hover { color: var(--muted); }
+.w-secao .w-seta { width: 18px; height: 18px; }
+.w-secao span { font-weight: 500; letter-spacing: 0; text-transform: none; }
+.wrow.sub { min-height: 50px; }
+.wrow.sub .nome { font-weight: 500; font-size: 12.5px; }
+.wgrupo.aberto { background: var(--hover); }
+.w-melhor { color: var(--faint); }
+#wLista.recarregando { opacity: .55; transition: opacity .2s; }
+.w-spin.mini { width: 14px; height: 14px; border-width: 2px; margin: 0; }
+
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--faint); }
 
-@media (max-width: 1180px) { .cols, .row { grid-template-columns: minmax(220px,1fr) 80px 112px 90px 90px 72px 132px; } .c-peers { display: none !important; } }
+@media (max-width: 1180px) { .cols, .row { grid-template-columns: minmax(220px,1fr) 80px 112px 90px 90px 72px 132px; } .c-peers { display: none !important; }
+  .wcols, .wrow { grid-template-columns: minmax(220px,1fr) 80px 60px 82px 214px; } .c-wpeers { display: none !important; } }
+@media (max-width: 1020px) { .wcols, .wrow { grid-template-columns: minmax(200px,1fr) 78px 60px 214px; } .c-wdata { display: none !important; } }
 @media (max-width: 1020px) {
   aside { width: 64px; padding: 18px 8px; } .logo span, .nav-title, .nav button span, .nav button .count, .speed-card { display: none; }
   .logo { justify-content: center; padding: 0 0 18px; } .nav button { justify-content: center; }
@@ -352,6 +426,8 @@ dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
   <symbol id="i-rew" viewBox="0 0 24 24"><path d="M1 4v6h6M3.5 15a9 9 0 1 0 2.1-9.4L1 10"/></symbol>
   <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
 </svg>
 
 <!-- ============ SIDEBAR ============ -->
@@ -365,6 +441,10 @@ dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
     <button data-f="concluidos"><svg class="i"><use href="#i-check"/></svg><span>Concluídos</span><b class="count" data-c="concluidos">0</b></button>
     <button data-f="pausados"><svg class="i"><use href="#i-pausec"/></svg><span>Pausados</span><b class="count" data-c="pausados">0</b></button>
     <button data-f="erros"><svg class="i"><use href="#i-alert"/></svg><span>Com erro</span><b class="count" data-c="erros">0</b></button>
+  </nav>
+  <div class="nav-title" style="margin-top:14px">Internet</div>
+  <nav class="nav" id="navWeb">
+    <button data-v="busca" title="Buscar torrents na internet (Ctrl+K)"><svg class="i"><use href="#i-globe"/></svg><span>Buscar online</span></button>
   </nav>
 
   <div class="speed-card">
@@ -381,6 +461,7 @@ dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
 
 <!-- ============ MAIN ============ -->
 <main>
+ <div class="view" id="viewLista">
   <div class="toolbar">
     <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="busca" placeholder="Buscar torrents…" spellcheck="false"></label>
     <div class="spacer"></div>
@@ -407,7 +488,10 @@ dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
       <div class="big"><svg class="i"><use href="#i-rocket"/></svg></div>
       <h3 id="vazioT">Nenhum torrent ainda</h3>
       <p id="vazioP">Arraste um arquivo <b>.torrent</b> para esta janela, cole um link magnet com <kbd>Ctrl</kbd>+<kbd>V</kbd> ou clique em Adicionar.</p>
-      <button class="btn primary" id="btnAdd2"><svg class="i"><use href="#i-plus"/></svg>Adicionar torrent</button>
+      <div class="empty-btns" id="vazioBtns">
+        <button class="btn primary" id="btnAdd2"><svg class="i"><use href="#i-plus"/></svg>Adicionar torrent</button>
+        <button class="btn" id="btnWeb2"><svg class="i"><use href="#i-globe"/></svg>Buscar na internet</button>
+      </div>
     </div>
   </div>
 
@@ -424,6 +508,43 @@ dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
     </div>
     <div class="det-body" id="detBody"></div>
   </section>
+ </div>
+
+ <!-- ============ BUSCA ONLINE ============ -->
+ <div class="view" id="viewBusca" hidden>
+  <div class="toolbar">
+    <label class="search web"><svg class="i"><use href="#i-globe"/></svg>
+      <input id="wq" placeholder="Nome do filme, série, anime, música, programa…" spellcheck="false" autocomplete="off"></label>
+    <button class="btn primary" id="wBuscar" style="height:40px"><svg class="i"><use href="#i-search"/></svg>Buscar</button>
+  </div>
+  <div class="w-filtros">
+    <div class="seg" id="wCat">
+      <button data-v="tudo" class="on">Tudo</button><button data-v="filme">Filmes</button><button data-v="serie">Séries</button>
+      <button data-v="anime">Anime</button><button data-v="musica">Música</button><button data-v="programa">Programas</button>
+      <button data-v="jogo">Jogos</button><button data-v="livro">Livros</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="chip" id="wAgrupar" title="Junta as versões do mesmo filme, temporada ou episódio numa linha só">Agrupar versões</button>
+    <span class="sep"></span>
+    <button class="chip" data-q="4K" title="Mostrar só 4K / 2160p">4K</button>
+    <button class="chip" data-q="1080p" title="Mostrar só 1080p">1080p</button>
+    <button class="chip" data-q="720p" title="Mostrar só 720p">720p</button>
+    <span class="sep"></span>
+    <button class="chip" id="wPt" title="Só resultados dublados, legendados ou marcados como PT-BR">Português</button>
+    <button class="chip" id="wSeeds" title="Esconder torrents sem ninguém compartilhando (não baixam)">Com seeds</button>
+  </div>
+  <div class="w-status" id="wStatus"></div>
+  <div class="wcols" id="wCols">
+    <span data-s="nome">Nome</span>
+    <span data-s="tamanho" class="r">Tamanho</span>
+    <span data-s="seeds" class="r" title="Quem tem o arquivo completo. Mais seeds = download mais rápido">Seeds</span>
+    <span data-s="peers" class="r c-wpeers" title="Quem está baixando agora">Peers</span>
+    <span data-s="data" class="r c-wdata">Publicado</span>
+    <span></span>
+  </div>
+  <div id="wLista"></div>
+  <div class="empty" id="wVazio"></div>
+ </div>
 </main>
 
 <!-- ============ DIÁLOGOS ============ -->
@@ -561,6 +682,7 @@ let filtro = "todos", busca = "", sel = new Set(), ancora = null, foco = null, a
 let ordem = { campo: "adicionado", dir: 1 };
 let ultimoEvento = -1;
 let visiveis = [];
+let vista = "lista";  // "lista" (downloads) ou "busca" (busca online)
 const linhas = new Map();
 
 // =================== Tema ===================
@@ -672,7 +794,7 @@ function renderLista() {
   $("#vazioP").innerHTML = semNada
     ? 'Arraste um arquivo <b>.torrent</b> para esta janela, cole um link magnet com <kbd>Ctrl</kbd>+<kbd>V</kbd> ou clique em Adicionar.'
     : q ? `Nenhum torrent corresponde a “${esc(busca)}”.` : "Nenhum torrent nesta categoria no momento.";
-  $("#btnAdd2").style.display = semNada ? "" : "none";
+  $("#vazioBtns").style.display = semNada ? "" : "none";
 
   for (const [f, fn] of Object.entries(FILTROS)) $(`[data-c="${f}"]`).textContent = S.torrents.filter(fn).length;
   $$("#cols span[data-s]").forEach(s => s.classList.toggle("sorted", s.dataset.s === ordem.campo));
@@ -827,7 +949,7 @@ addEventListener("blur", fecharMenu);
 // filtros, ordenação, busca
 $("#nav").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  filtro = b.dataset.f; $$("#nav button").forEach(x => x.classList.toggle("on", x === b)); renderLista();
+  filtro = b.dataset.f; mostrarVista("lista"); renderLista();
 };
 $("#cols").onclick = e => {
   const s = e.target.closest("[data-s]"); if (!s) return;
@@ -1032,9 +1154,10 @@ async function enviar(magnets, arquivos, pasta) {
     const r = await chamar("adicionar_arquivo", f.name, await lerB64(f), pasta);
     if (r) { total += r.adicionados; erros.push(...r.erros); }
   }
-  erros.forEach(e => toast("erro", e, 7000));
-  if (total) { filtro = "todos"; $$("#nav button").forEach(x => x.classList.toggle("on", x.dataset.f === "todos")); }
-  refresh();
+  erros.forEach(e => toast("erro", e.replace(/^magnet:\S*…: /, ""), 7000));
+  if (total) { filtro = "todos"; $$("#nav button").forEach(x => x.classList.toggle("on", vista === "lista" && x.dataset.f === "todos")); }
+  await refresh();
+  if (vista === "busca") renderBusca();  // atualiza os botões "Na lista"
   return total;
 }
 $("#addOk").onclick = async () => {
@@ -1529,15 +1652,316 @@ function teclaPlayer(e) {
 addEventListener("beforeunload", salvarPosicao);
 $("#btnVideo").onclick = async () => { const r = await chamar("escolher_video"); if (r && r.id) abrirPlayer(r.id); };
 
+// =================== Busca online ===================
+const CAT_ROTULO = { filme: "Filme", serie: "Série", anime: "Anime", musica: "Música", programa: "Programa", jogo: "Jogo", livro: "Livro", outro: "Outro" };
+const ORDEM_Q = ["4K", "1080p", "720p", "SD", "CAM"];
+const W = { cat: "tudo", termo: "", res: null, carregando: false, seq: 0, porHash: new Map(), timer: 0,
+  ordem: { campo: "seeds", dir: -1 }, qual: new Set(), pt: false, comSeeds: false,
+  agrupar: (() => { try { return localStorage.getItem("buscaAgrupar") !== "0"; } catch (e) { return true; } })(),
+  abertos: new Map() };  // chave da linha -> aberta? (vale só para a busca atual)
+
+function mostrarVista(v) {
+  vista = v;
+  $("#viewLista").hidden = v !== "lista";
+  $("#viewBusca").hidden = v !== "busca";
+  $$("#nav button").forEach(x => x.classList.toggle("on", v === "lista" && x.dataset.f === filtro));
+  $$("#navWeb button").forEach(x => x.classList.toggle("on", v === "busca"));
+  fecharMenu();
+  if (v === "busca") { renderBusca(); setTimeout(() => $("#wq").focus(), 30); }
+}
+$("#navWeb").onclick = () => mostrarVista("busca");
+$("#btnWeb2").onclick = () => mostrarVista("busca");
+
+function fmtIdade(t) {
+  if (!t) return "–";
+  const d = (Date.now() / 1000 - t) / 86400;
+  if (d < 1) return "hoje";
+  if (d < 2) return "ontem";
+  if (d < 14) return Math.floor(d) + " dias";
+  if (d < 60) return Math.floor(d / 7) + " sem.";
+  if (d < 365) return Math.round(d / 30.4) + " meses";
+  const a = Math.floor(d / 365.25);
+  return a + (a === 1 ? " ano" : " anos");
+}
+
+// auto = disparada enquanto a pessoa digita (sem avisos e sem repetir a busca que já está na tela)
+async function buscarOnline(auto = false) {
+  clearTimeout(W.timer);
+  const termo = $("#wq").value.trim();
+  if (termo.length < 2) { if (!auto) { toast("erro", "Digite pelo menos 2 letras"); $("#wq").focus(); } return; }
+  if (auto && (W.carregando ? W.termo === termo : W.res && W.res.termo === termo && W.res.categoria === W.cat)) return;
+  const seq = ++W.seq;
+  W.termo = termo; W.carregando = true; renderBusca();
+  const r = await chamar("buscar_online", termo, W.cat);
+  if (seq !== W.seq) return;  // o usuário já fez outra busca
+  const nova = !W.res || !r || r.termo !== W.res.termo || r.categoria !== W.res.categoria;
+  W.carregando = false;
+  W.res = r || null;
+  W.porHash = new Map((r ? r.resultados : []).map(x => [x.hash, x]));
+  if (nova) { W.abertos.clear(); $("#wLista").scrollTop = 0; }
+  renderBusca();
+}
+$("#wBuscar").onclick = () => buscarOnline();
+$("#wq").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); buscarOnline(); } });
+// resultados enquanto digita: busca quando a pessoa para de digitar por um instante
+$("#wq").addEventListener("input", () => {
+  clearTimeout(W.timer);
+  const t = $("#wq").value.trim();
+  if (!t) { W.seq++; W.carregando = false; W.res = null; W.porHash = new Map(); renderBusca(); return; }
+  if (t.length >= 3) W.timer = setTimeout(() => buscarOnline(true), 550);
+});
+const chipAgrupar = () => $("#wAgrupar").classList.toggle("on", W.agrupar);
+chipAgrupar();
+$("#wAgrupar").onclick = () => {
+  W.agrupar = !W.agrupar; chipAgrupar();
+  try { localStorage.setItem("buscaAgrupar", W.agrupar ? "1" : "0"); } catch (e) {}
+  renderBusca();
+};
+$("#wCat").onclick = e => {
+  const b = e.target.closest("button"); if (!b || b.dataset.v === W.cat) return;
+  W.cat = b.dataset.v; $$("#wCat button").forEach(x => x.classList.toggle("on", x === b));
+  if ($("#wq").value.trim().length >= 2) buscarOnline();
+};
+$$(".w-filtros .chip[data-q]").forEach(b => b.onclick = () => {
+  const q = b.dataset.q; W.qual.has(q) ? W.qual.delete(q) : W.qual.add(q);
+  b.classList.toggle("on", W.qual.has(q)); renderBusca();
+});
+$("#wPt").onclick = () => { W.pt = !W.pt; $("#wPt").classList.toggle("on", W.pt); renderBusca(); };
+$("#wSeeds").onclick = () => { W.comSeeds = !W.comSeeds; $("#wSeeds").classList.toggle("on", W.comSeeds); renderBusca(); };
+$("#wCols").onclick = e => {
+  const s = e.target.closest("[data-s]"); if (!s) return;
+  const c = s.dataset.s;
+  W.ordem = W.ordem.campo === c ? { campo: c, dir: -W.ordem.dir } : { campo: c, dir: c === "nome" ? 1 : -1 };
+  renderBusca();
+};
+
+function resultadosVisiveis() {
+  if (!W.res) return [];
+  const { campo, dir } = W.ordem;
+  const v = x => campo === "nome" ? x.nome.toLowerCase() : (x[campo] || 0);
+  return W.res.resultados
+    .filter(x => (!W.qual.size || W.qual.has(x.qualidade)) && (!W.pt || x.pt) && (!W.comSeeds || x.seeds > 0))
+    .sort((a, b) => { const p = v(a), q = v(b); return ((p < q ? -1 : p > q ? 1 : 0) * dir) || (b.seeds - a.seeds); });
+}
+
+const botaoBaixar = (naLista, dica) => naLista
+  ? `<button class="btn sm" disabled title="Este torrent já está na sua lista de downloads">${icon("check")}Na lista</button>`
+  : `<button class="btn sm primary" data-w="baixar" title="${esc(dica || "Adicionar à lista de downloads")}">${icon("down")}Baixar</button>`;
+
+const tagQual = q => `<span class="tag q-${q.toLowerCase()}"${q === "CAM" ? ' title="Gravado no cinema: imagem e som ruins"' : ""}>${esc(q)}</span>`;
+const classeSeeds = s => s >= 50 ? "s-alto" : s >= 5 ? "s-medio" : "s-baixo";
+
+// colunas numéricas + ações de um torrent (numa linha de versão ou na de grupo, que usa a melhor versão)
+const celulasBusca = (x, naLista, dicaBaixar) => `
+    <div class="cell r num">${x.tamanho ? fmtB(x.tamanho) : "–"}</div>
+    <div class="cell r num ${classeSeeds(x.seeds)}">${x.seeds.toLocaleString("pt-BR")}</div>
+    <div class="cell r num c-wpeers">${x.peers.toLocaleString("pt-BR")}</div>
+    <div class="cell r num c-wdata" title="${x.data ? esc(fmtData(x.data)) : ""}">${fmtIdade(x.data)}</div>
+    <div class="w-acoes">
+      <button class="ic" data-w="pagina" title="Abrir a página do torrent no navegador (comentários, lista de arquivos)"${x.pagina ? "" : ' style="visibility:hidden"'}>${icon("ext")}</button>
+      <button class="ic" data-w="copiar" title="Copiar link magnet">${icon("copy")}</button>
+      <button class="ic" data-w="pasta" title="Baixar escolhendo a pasta…">${icon("folder")}</button>
+      ${botaoBaixar(naLista, dicaBaixar)}
+    </div>`;
+
+// naLista: Set com os hashes que já estão nos downloads
+// nivel: recuo dentro do agrupamento (0 = solta, 1 = dentro de um grupo/obra, 2 = versão de um episódio)
+function linhaBusca(x, naLista, nivel = 0) {
+  const tags = [];
+  if (x.suspeito) tags.push(`<span class="tag sus" title="O nome termina com extensão de programa (.exe etc.): pode ser vírus disfarçado de vídeo. Evite.">Suspeito</span>`);
+  if (x.qualidade) tags.push(tagQual(x.qualidade));
+  x.idiomas.forEach(i => tags.push(`<span class="tag pt">${esc(i)}</span>`));
+  x.extras.forEach(i => tags.push(`<span class="tag">${esc(i)}</span>`));
+  if (!nivel && x.categoria && x.categoria !== "outro") tags.push(`<span class="tag">${esc(CAT_ROTULO[x.categoria] || x.categoria)}</span>`);
+  return `<div class="wrow${x.seeds ? "" : " morto"}${nivel ? ` sub n${nivel}` : ""}" data-h="${esc(x.hash)}">
+    <div class="w-cel-nome" style="min-width:0"><div class="nome" title="${esc(x.nome)}">${esc(x.nome)}</div>
+      <div class="w-tags">${tags.join("")}<span class="w-origem">${esc(x.fontes.join(" · "))}</span></div></div>
+    ${celulasBusca(x, naLista.has(x.hash))}</div>`;
+}
+
+// ---------- agrupamento (os grupos vêm prontos do Python em x.grupo) ----------
+// melhor versão = a com mais seeds, evitando nomes suspeitos
+function melhorVersao(vs) {
+  let m = null;
+  for (const x of vs)
+    if (!m || (m.suspeito && !x.suspeito) || (m.suspeito === x.suspeito && (x.seeds > m.seeds || (x.seeds === m.seeds && x.peers > m.peers)))) m = x;
+  return m;
+}
+const cmpOrdem = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] ?? -1) - (b[i] ?? -1); if (d) return d; } return 0; };
+const plural = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+
+// itens (já filtrados e ordenados) -> entradas de primeiro nível:
+//   {tipo:"obra"}  série com várias partes (temporadas/episódios), que abre em seções
+//   {tipo:"grupo"} filme, ou série com uma parte só; abre mostrando as versões
+function montarGrupos(itens) {
+  const obras = new Map();
+  for (const x of itens) {
+    const g = x.grupo;
+    let o = obras.get(g.obra_id);
+    if (!o) obras.set(g.obra_id, o = { id: g.obra_id, titulo: g.obra, serie: g.serie, partes: new Map(), versoes: [] });
+    let p = o.partes.get(g.parte_id);
+    if (!p) o.partes.set(g.parte_id, p = { chave: `g:${g.obra_id}#${g.parte_id}`, rotulo: g.parte, longa: g.parte_longa, secao: g.secao, ordem: g.ordem, versoes: [] });
+    p.versoes.push(x); o.versoes.push(x);
+  }
+  const entradas = [];
+  for (const o of obras.values()) {
+    for (const p of o.partes.values()) p.melhor = melhorVersao(p.versoes);
+    if (o.serie && o.partes.size > 1) {
+      o.lista = [...o.partes.values()].sort((a, b) => cmpOrdem(a.ordem, b.ordem));
+      entradas.push({ tipo: "obra", o, titulo: o.titulo, melhor: melhorVersao(o.versoes), versoes: o.versoes });
+    } else for (const p of o.partes.values())
+      entradas.push({ tipo: "grupo", p, titulo: o.serie ? `${o.titulo} — ${p.longa}` : o.titulo, melhor: p.melhor, versoes: p.versoes });
+  }
+  const { campo, dir } = W.ordem;
+  const v = e => campo === "nome" ? e.titulo.toLowerCase() : (e.melhor[campo] || 0);
+  return entradas.sort((a, b) => { const p = v(a), q = v(b); return ((p < q ? -1 : p > q ? 1 : 0) * dir) || (b.melhor.seeds - a.melhor.seeds); });
+}
+
+const aberto = (k, padrao) => W.abertos.has(k) ? W.abertos.get(k) : padrao;
+
+// linha de um grupo (filme, temporada ou episódio): resumo + botão Baixar da melhor versão
+function linhaGrupo(rotulo, chave, vs, melhor, nivel, naLista, abrir) {
+  const varias = vs.length > 1;
+  const tags = ORDEM_Q.filter(q => vs.some(x => x.qualidade === q)).map(tagQual);
+  [...new Set(vs.flatMap(x => x.idiomas))].forEach(i => tags.push(`<span class="tag pt">${esc(i)}</span>`));
+  if (melhor.suspeito) tags.unshift(`<span class="tag sus" title="O nome termina com extensão de programa (.exe etc.): pode ser vírus disfarçado de vídeo. Evite.">Suspeito</span>`);
+  const temNaLista = vs.some(x => naLista.has(x.hash));
+  const resumo = varias ? `mais seeds: ${esc(melhor.nome)}` : esc(melhor.nome);
+  return `<div class="wrow wgrupo${melhor.seeds ? "" : " morto"}${nivel ? ` n${nivel}` : ""}${varias && abrir ? " aberto" : ""}" data-h="${esc(melhor.hash)}"${varias ? ` data-k="${esc(chave)}"` : ""}>
+    <div class="w-nome"><span class="w-seta${varias ? "" : " vazio"}">${icon("chev")}</span>
+      <div><div class="nome" title="${esc(rotulo)}">${esc(rotulo)}${varias ? `<span class="w-qtd">${plural(vs.length, "versão", "versões")}</span>` : ""}</div>
+      <div class="w-tags">${tags.join("")}<span class="w-origem w-melhor" title="${esc(melhor.nome)}">${resumo}</span></div></div></div>
+    ${celulasBusca(melhor, temNaLista, varias ? `Baixar a versão com mais seeds: ${melhor.nome}` : "")}</div>`;
+}
+
+function linhaObra(e, abrir) {
+  const o = e.o;
+  const temps = new Set(o.lista.filter(p => p.secao && p.secao !== "Episódios" && p.secao !== "Outros").map(p => p.secao)).size;
+  const resumo = [temps ? plural(temps, "temporada", "temporadas") : plural(o.lista.length, "parte", "partes"),
+                  plural(e.versoes.length, "link", "links")].join(" · ");
+  return `<div class="wrow wobra${abrir ? " aberto" : ""}" data-k="${esc("o:" + o.id)}">
+    <div class="w-nome"><span class="w-seta">${icon("chev")}</span>
+      <div><div class="nome" title="${esc(o.titulo)}">${esc(o.titulo)}</div>
+      <div class="w-tags"><span class="tag">Série</span>${esc(resumo)}</div></div></div>
+    <div class="cell r num"></div>
+    <div class="cell r num ${classeSeeds(e.melhor.seeds)}" title="Seeds da versão mais popular">${e.melhor.seeds.toLocaleString("pt-BR")}</div>
+    <div class="cell r num c-wpeers"></div><div class="cell r num c-wdata"></div><div class="w-acoes"></div></div>`;
+}
+
+// versões de um grupo aberto, na ordem escolhida nas colunas
+const linhasVersoes = (vs, nivel, naLista) => vs.map(x => linhaBusca(x, naLista, nivel)).join("");
+
+function htmlAgrupado(entradas, naLista) {
+  const h = [];
+  entradas.forEach((e, i) => {
+    if (e.tipo === "grupo") {
+      if (e.versoes.length === 1) { h.push(linhaBusca(e.melhor, naLista)); return; }
+      const ab = aberto(e.p.chave, false);
+      h.push(linhaGrupo(e.titulo, e.p.chave, e.versoes, e.melhor, 0, naLista, ab));
+      if (ab) h.push(linhasVersoes(e.versoes, 1, naLista));
+      return;
+    }
+    const ko = "o:" + e.o.id, abo = aberto(ko, i === 0);   // a série mais popular já vem aberta
+    h.push(linhaObra(e, abo));
+    if (!abo) return;
+    let secao, secaoAberta = true;
+    for (const p of e.o.lista) {
+      if (p.secao !== secao) {
+        secao = p.secao;
+        if (secao) {
+          const ks = `s:${e.o.id}#${secao}`, n = e.o.lista.filter(q => q.secao === secao).length;
+          secaoAberta = aberto(ks, true);
+          h.push(`<div class="w-secao${secaoAberta ? " aberto" : ""}" data-k="${esc(ks)}"><span class="w-seta">${icon("chev")}</span>${esc(secao)} <span>· ${plural(n, "item", "itens")}</span></div>`);
+        } else secaoAberta = true;
+      }
+      if (!secaoAberta) continue;
+      const ab = aberto(p.chave, false);
+      h.push(linhaGrupo(p.rotulo, p.chave, p.versoes, p.melhor, 1, naLista, ab));
+      if (ab && p.versoes.length > 1) h.push(linhasVersoes(p.versoes, 2, naLista));
+    }
+  });
+  return h.join("");
+}
+
+function renderBusca() {
+  const r = W.res, itens = resultadosVisiveis();
+  const entradas = W.agrupar && itens.length ? montarGrupos(itens) : null;
+  $$("#wCols span[data-s]").forEach(s => s.classList.toggle("sorted", s.dataset.s === W.ordem.campo));
+
+  let st = "";
+  if (W.carregando) st = `<span class="w-spin mini"></span>Pesquisando “${esc(W.termo)}”…`;
+  else if (r) {
+    const total = r.resultados.length;
+    st = itens.length === total ? `<b>${total}</b> resultado${total === 1 ? "" : "s"} para “${esc(r.termo)}”`
+      : `<b>${itens.length}</b> de ${total} resultados para “${esc(r.termo)}” (filtros ativos)`;
+    if (entradas) st += `, em <b>${entradas.length}</b> título${entradas.length === 1 ? "" : "s"}`;
+    st += ` · ${String(r.segundos).replace(".", ",")} s`;
+    st += r.fontes.filter(f => !f.ignorada).map(f => f.erro
+      ? `<span class="w-fonte-st err" title="${esc(f.erro)}">${esc(f.nome)}: falhou</span>`
+      : `<span class="w-fonte-st" title="${f.qtd} resultado(s) em ${f.ms} ms">${esc(f.nome)} ${f.qtd}</span>`).join("");
+  }
+  $("#wStatus").innerHTML = st;
+  $("#wStatus").style.display = st ? "" : "none";
+
+  // buscando de novo com resultados na tela: eles continuam visíveis (esmaecidos) até a resposta chegar
+  let msg = "";
+  if (W.carregando && !r) msg = `<div class="w-spin"></div><h3>Pesquisando…</h3><p>Consultando Knaben, torrents-csv, Nyaa e YTS ao mesmo tempo.</p>`;
+  else if (!r) msg = `<div class="big">${icon("globe")}</div><h3>Encontre torrents na internet</h3>
+    <p>Digite o nome de um filme, série, anime, música ou programa: os resultados aparecem enquanto você digita.
+      O TurboTorrent pesquisa em vários sites ao mesmo tempo e junta as versões do mesmo filme ou episódio.</p>
+    <p class="w-dica">Dica: o título original (em inglês) costuma trazer mais resultados. Para versões em português,
+      acrescente “dublado” à busca ou use o filtro Português.</p>`;
+  else if (r.falhou) msg = `<div class="big">${icon("alert")}</div><h3>Não foi possível consultar os sites</h3>
+    <p>Verifique sua conexão com a internet e tente de novo.</p>`;
+  else if (!r.resultados.length) msg = `<div class="big">${icon("search")}</div><h3>Nada encontrado para “${esc(r.termo)}”</h3>
+    <p>Confira a ortografia, use menos palavras, tente o título original em inglês ou a categoria “Tudo”.</p>`;
+  else if (!itens.length) msg = `<div class="big">${icon("search")}</div><h3>Nenhum resultado com esses filtros</h3>
+    <p>Os ${r.resultados.length} resultados encontrados foram escondidos pelos filtros de qualidade, idioma ou seeds.</p>`;
+
+  const vazio = $("#wVazio"), lista = $("#wLista");
+  vazio.innerHTML = msg;
+  vazio.classList.toggle("show", !!msg);
+  lista.style.display = msg ? "none" : "";
+  lista.classList.toggle("recarregando", W.carregando && !msg);
+  $("#wCols").style.display = msg ? "none" : "";
+  if (msg) { lista.innerHTML = ""; return; }
+  const naLista = new Set(S.torrents.map(t => String(t.id).toLowerCase()));
+  lista.innerHTML = entradas ? htmlAgrupado(entradas, naLista) : itens.map(x => linhaBusca(x, naLista)).join("");
+}
+
+$("#wLista").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-w]");
+  if (!b) {  // clique na linha de um grupo, série ou temporada: abre/fecha
+    const k = e.target.closest("[data-k]");
+    if (k) { W.abertos.set(k.dataset.k, !k.classList.contains("aberto")); renderBusca(); }
+    return;
+  }
+  const x = W.porHash.get(b.closest(".wrow").dataset.h); if (!x) return;
+  const a = b.dataset.w;
+  if (a === "baixar") {
+    b.disabled = true;
+    const r = await chamar("adicionar_magnet", x.magnet, "");
+    const erros = (r && r.erros) || [];
+    if (r && r.adicionados) { b.outerHTML = botaoBaixar(true); refresh(); }
+    else if (erros.some(m => m.includes("já está na lista"))) { b.outerHTML = botaoBaixar(true); toast("info", "Este torrent já está na sua lista"); }
+    else { b.disabled = false; erros.forEach(m => toast("erro", m.replace(/^magnet:\S*…: /, ""), 7000)); }
+  }
+  else if (a === "copiar") { await copiar(x.magnet); toast("ok", "Link magnet copiado"); }
+  else if (a === "pasta") abrirAdicionar(x.magnet);
+  else if (a === "pagina") chamar("abrir_link", x.pagina);
+});
+
 // =================== Teclado ===================
 addEventListener("keydown", e => {
   if (playerAberto()) { teclaPlayer(e); return; }
   if ($("dialog[open]")) return;
   const emCampo = e.target.closest("input, textarea, select");
   if (e.ctrlKey && e.key.toLowerCase() === "n") { e.preventDefault(); abrirAdicionar(); return; }
-  if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); $("#busca").focus(); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "k") { e.preventDefault(); mostrarVista("busca"); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); $(vista === "busca" ? "#wq" : "#busca").focus(); return; }
   if (e.ctrlKey && e.key === ",") { e.preventDefault(); abrirConfig(); return; }
   if (emCampo) { if (e.key === "Escape") e.target.blur(); return; }
+  if (vista === "busca") { if (e.key === "Escape") mostrarVista("lista"); else if (e.key === "/") { e.preventDefault(); $("#wq").focus(); } return; }
   if (e.key === "Escape") { fecharMenu(); if (sel.size) { sel.clear(); renderLista(); } fecharDetalhe(); }
   else if (e.key === "Delete" && sel.size) pedirRemocao([...sel]);
   else if (e.key === " " && sel.size) { e.preventDefault(); acao("toggle", [...sel]); }
