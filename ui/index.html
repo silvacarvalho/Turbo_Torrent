@@ -2014,13 +2014,32 @@ const celulasBusca = (x, naLista, dicaBaixar) => `
       ${botaoBaixar(naLista, dicaBaixar)}
     </div>`;
 
+// selos de idioma de uma ou mais versões; quando o nome do torrent diz os áudios, eles aparecem no selo
+function tagsIdioma(vs) {
+  const audios = new Map();   // "Português + Inglês" -> é só o provável?
+  vs.forEach(x => { if (x.audios.length) { const k = x.audios.join(" + "); audios.set(k, x.audios_provaveis && audios.get(k) !== false); } });
+  let nomes = [...new Set(vs.flatMap(x => x.idiomas))];
+  const dual = nomes.includes("Dual Áudio");
+  if (!audios.size) {
+    return nomes.map(i => i === "Dual Áudio"
+      ? `<span class="tag pt" title="O nome do torrent não diz quais são os áudios">${esc(i)}</span>`
+      : `<span class="tag pt">${esc(i)}</span>`);
+  }
+  nomes = nomes.filter(i => i !== "Dual Áudio");
+  const tags = [...audios].slice(0, 2).map(([k, provavel]) => `<span class="tag pt" title="${esc(provavel
+    ? "Provável: nos animes, Dual Audio costuma ser japonês + inglês. O nome do torrent não confirma."
+    : "Áudios informados no nome do torrent")}${vs.length > 1 ? "&#10;Vale para parte das versões: abra a linha para ver cada uma" : ""}">${dual ? "Dual" : "Áudio"}: ${esc(k)}${dual && !k.includes(" + ") ? " + outro" : ""}${provavel ? " (provável)" : ""}</span>`);
+  if (audios.size > 2) tags.push(`<span class="tag pt" title="${esc([...audios.keys()].slice(2).join("\n"))}">+${audios.size - 2}</span>`);
+  return [...nomes.map(i => `<span class="tag pt">${esc(i)}</span>`), ...tags];
+}
+
 // naLista: Set com os hashes que já estão nos downloads
 // nivel: recuo dentro do agrupamento (0 = solta, 1 = dentro de um grupo/obra, 2 = versão de um episódio)
 function linhaBusca(x, naLista, nivel = 0) {
   const tags = [];
   if (x.suspeito) tags.push(`<span class="tag sus" title="O nome termina com extensão de programa (.exe etc.): pode ser vírus disfarçado de vídeo. Evite.">Suspeito</span>`);
   if (x.qualidade) tags.push(tagQual(x.qualidade));
-  x.idiomas.forEach(i => tags.push(`<span class="tag pt">${esc(i)}</span>`));
+  tags.push(...tagsIdioma([x]));
   x.extras.forEach(i => tags.push(`<span class="tag">${esc(i)}</span>`));
   if (!nivel && x.categoria && x.categoria !== "outro") tags.push(`<span class="tag">${esc(CAT_ROTULO[x.categoria] || x.categoria)}</span>`);
   const info = nivel ? null : infoObra(x);
@@ -2075,7 +2094,7 @@ const aberto = (k, padrao) => W.abertos.has(k) ? W.abertos.get(k) : padrao;
 function linhaGrupo(rotulo, chave, vs, melhor, nivel, naLista, abrir, info = null) {
   const varias = vs.length > 1;
   const tags = ORDEM_Q.filter(q => vs.some(x => x.qualidade === q)).map(tagQual);
-  [...new Set(vs.flatMap(x => x.idiomas))].forEach(i => tags.push(`<span class="tag pt">${esc(i)}</span>`));
+  tags.push(...tagsIdioma(vs));
   if (melhor.suspeito) tags.unshift(`<span class="tag sus" title="O nome termina com extensão de programa (.exe etc.): pode ser vírus disfarçado de vídeo. Evite.">Suspeito</span>`);
   const temNaLista = vs.some(x => naLista.has(x.hash));
   const resumo = varias ? `mais seeds: ${esc(melhor.nome)}` : esc(melhor.nome);

@@ -227,6 +227,49 @@ def _idiomas(n: str) -> list[str]:
     return tags
 
 
+# idiomas como aparecem nos nomes (já normalizados por _norm)
+AUDIOS = (
+    ("Português", r"portugues[e]?|por|pt ?br|dublad[oa]|nacional"),
+    ("Inglês", r"english|ingles|eng"),
+    ("Japonês", r"japanese|japones|jpn|jap"),
+    ("Espanhol", r"spanish|espanol|espanhol|spa|esp|latino|castellano"),
+    ("Francês", r"french|truefrench|frances|fre|fra|vff"),
+    ("Alemão", r"german|deutsch|ger|deu"),
+    ("Italiano", r"italian|italiano|ita"),
+    ("Russo", r"russian|rus"),
+    ("Hindi", r"hindi|hin"),
+    ("Tâmil", r"tamil|tam"),
+    ("Télugo", r"telugu|tel"),
+    ("Coreano", r"korean|kor"),
+    ("Chinês", r"chinese|mandarin|chi"),
+    ("Árabe", r"arabic|ara"),
+)
+_LINGUA = "(?:" + "|".join(p for _, p in AUDIOS) + ")"
+# idiomas de legenda não contam como áudio: "Eng Sub", "POR ENG subs", "Subs Eng Fre"
+RE_LEGENDA = re.compile(rf"\b(?:{_LINGUA} )+(?:hard ?|soft ?)?(?:e?subs?|subbed|subtitles?|legendas?)\b"
+                        rf"|\b(?:e?subs?|subtitles?|legendas?)(?: {_LINGUA}\b)+")
+# fim do título: os idiomas só valem depois daqui ("The Italian Job 1969 ..." não é áudio italiano)
+RE_PARTE_TECNICA = re.compile(r"\b(?:19\d\d|20\d\d|s\d\d?(?:e\d+)?|2160p|1080p|720p|480p|dual|multi|"
+                              r"web ?dl|web ?rip|blu ?ray|bd ?rip|hdtv|dvd ?rip|dublado)\b")
+
+
+def _audios(n: str, categoria: str) -> tuple[list[str], bool]:
+    """(idiomas de áudio informados no nome, é só o provável?). Os sites não informam as
+    faixas do arquivo: só dá para saber o que o nome do torrent diz."""
+    m = RE_PARTE_TECNICA.search(n, 1)
+    if not m:
+        return [], False
+    tecnica = RE_LEGENDA.sub(" ", re.sub(r"\bin russian\b", " ", n[m.start():]))   # título de anime
+    achados = [nome for nome, padrao in AUDIOS if re.search(rf"\b(?:{padrao})\b", tecnica)]
+    dual = re.search(r"\bdual\b", n)
+    if dual or re.search(r"\bmulti (?:audio|lang)", n) or len(achados) > 1:
+        if achados:
+            return achados, False
+        if dual and categoria == "anime":   # nos animes, "Dual Audio" é japonês + inglês
+            return ["Japonês", "Inglês"], True
+    return [], False
+
+
 def _data_iso(texto) -> int:
     try:
         return int(datetime.fromisoformat(str(texto).replace("Z", "+00:00")).timestamp())
@@ -258,6 +301,7 @@ def _item(*, ih, nome, tamanho=0, seeds=0, peers=0, data=0, categoria=None,
     if not cat or cat == "outro" or (cat == "filme" and RE_EPISODIO.search(n)):
         cat = _categoria_pelo_nome(n) if cat != "filme" else "serie"
     idiomas = _idiomas(n)
+    audios, provaveis = _audios(_norm(re.sub(r"(?i)\+\s*(?=e?subs?\b)", " mais ", nome)), cat)   # "Esp-Eng+sub": são áudios
     return {
         "hash": ih,
         "nome": nome.strip(),
@@ -269,7 +313,9 @@ def _item(*, ih, nome, tamanho=0, seeds=0, peers=0, data=0, categoria=None,
         "qualidade": _qualidade(n),
         "extras": _extras(n),
         "idiomas": idiomas,
-        "pt": any(t != "Dual Áudio" for t in idiomas),
+        "pt": any(t != "Dual Áudio" for t in idiomas) or "Português" in audios,
+        "audios": audios,
+        "audios_provaveis": provaveis,
         "suspeito": bool(RE_SUSPEITO.search(nome.strip())) and cat in ("filme", "serie", "anime", "musica"),
         "fontes": [origem] if origem else [],
         "pagina": pagina if str(pagina).startswith(("https://", "http://")) else "",
@@ -697,6 +743,8 @@ def _unir(listas: list[list[dict]]) -> list[dict]:
                 atual[campo] = atual[campo] or it[campo]
             if atual["categoria"] == "outro" and it["categoria"] != "outro":
                 atual["categoria"] = it["categoria"]
+            if it["audios"] and (not atual["audios"] or atual["audios_provaveis"] and not it["audios_provaveis"]):
+                atual["audios"], atual["audios_provaveis"] = it["audios"], it["audios_provaveis"]
             atual["fontes"] += [f for f in it["fontes"] if f not in atual["fontes"]]
             atual["_via"] |= it["_via"]
             atual["_trackers"] += [t for t in it["_trackers"] if t not in atual["_trackers"]]
