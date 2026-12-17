@@ -202,8 +202,9 @@ class Api:
         return metadados.obter(obras, categoria)
 
     @seguro
-    def explorar_online(self, categoria="tudo", generos=None, classes=None, cursor=None):
-        return metadados.explorar(categoria, generos, classes, cursor)
+    def explorar_online(self, categoria="tudo", generos=None, classes=None, cursor=None,
+                        anos=None, lancamentos=False):
+        return metadados.explorar(categoria, generos, classes, cursor, anos, bool(lancamentos))
 
     @seguro
     def generos_online(self):

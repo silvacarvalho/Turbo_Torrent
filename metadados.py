@@ -14,11 +14,15 @@ que a busca agrupou (busca.py) é procurada pelo título em catálogos abertos:
 
 A Wikidata quase não tem classificação de séries: para elas, em geral, só o gênero.
 
-Também monta a lista de títulos de um gênero e/ou classificação, sem busca digitada
-(explorar): os mais populares do catálogo Cinemeta, com a classificação da mesma tabela.
+Também monta a lista de títulos sem busca digitada (explorar), filtrada por gênero,
+classificação, ano e/ou lançamento: os mais populares do catálogo Cinemeta, com a
+classificação da mesma tabela. "Lançamento" é o que estreou nos últimos 12 meses
+(para séries, a estreia da primeira temporada).
 
 Teste isolado:       python metadados.py "duna" [categoria]
 Lista de títulos:    python metadados.py --explorar filme Ação 16
+                     python metadados.py --explorar filme 1990-1999
+                     python metadados.py --explorar serie lancamentos
 Renovar a tabela:    python metadados.py --atualizar
 """
 
@@ -33,6 +37,7 @@ import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, wait
+from datetime import date, timedelta
 from itertools import zip_longest
 from pathlib import Path
 
@@ -92,6 +97,11 @@ CATALOGO_TTL = 6 * 3600      # páginas do catálogo guardadas na memória por 6
 EXP_ALVO = 40                # títulos que bastam para uma página da lista
 EXP_RODADAS = 4              # páginas (de 50) lidas de cada catálogo por pedido, no máximo
 EXP_PRAZO = 15               # segundos por pedido
+# ano e lançamento são filtrados aqui (o catálogo não filtra), então lê bem mais páginas
+EXP_RODADAS_PERIODO = 5
+EXP_PARALELO = 8             # páginas pedidas de uma vez nesses filtros (divididas entre os catálogos)
+EXP_PRAZO_PARCIAL = 5        # com algum título achado, não insiste além disso
+DIAS_LANCAMENTO = 365
 
 
 # --------------------------------------------------------------------------- #
@@ -187,13 +197,20 @@ def _cine_busca(tipo: str, titulo: str) -> list[dict]:
     return cands
 
 
+def _data_de(texto) -> str:
+    """"2026-07-17T00:00:00.000Z" -> "2026-07-17" ("" se não for uma data)."""
+    m = re.match(r"\d{4}-\d{2}-\d{2}", str(texto or ""))
+    return m.group(0) if m else ""
+
+
 def _cine_meta(tipo: str, imdb: str) -> dict:
     v = _do_cache("meta", f"{tipo}|{imdb}", TTL_META)
-    if v is not _FALTA:
+    if v is not _FALTA and "lancado" in v:   # guardados por versões antigas não têm a data
         return v
     m = _json(f"{CINEMETA}/meta/{tipo}/{imdb}.json").get("meta") or {}
     generos = m.get("genres") or m.get("genre") or []
     info = {"nome": str(m.get("name") or ""), "ano": _ano_de(m.get("releaseInfo") or m.get("year")),
+            "lancado": _data_de(m.get("released")),
             "generos": [str(g) for g in generos if g][:6] if isinstance(generos, list) else []}
     _guardar("meta", f"{tipo}|{imdb}", info)
     return info
@@ -410,12 +427,12 @@ def _info_obra(obra: dict, categoria: str) -> dict | None:
             pass
     classif, estimada, origem = _classificacao(imdb, generos_en)
     generos = list(dict.fromkeys(_genero_pt(g) for g in generos_en))
-    return {"imdb": imdb, "nome": m["nome"], "ano": m["ano"], "generos": generos,
+    return {"imdb": imdb, "nome": m["nome"], "ano": m["ano"], "lancado": m["lancado"], "generos": generos,
             "classificacao": classif, "estimada": estimada, "origem": origem}
 
 
 def obter(obras: list, categoria: str = "tudo") -> dict:
-    """Gênero e classificação de cada obra.
+    """Gênero, classificação, ano e data de estreia de cada obra.
 
     Devolve {"obras": {id: info ou None (não achada)}, "pendentes": n, "erro": texto}.
     Obras que não ficaram prontas no prazo (ou cuja consulta falhou) não aparecem em
@@ -467,7 +484,7 @@ def _titulo_catalogo(m: dict, tipo: str, genero: str | None) -> dict | None:
     nota = str(m.get("imdbRating") or "")
     poster = str(m.get("poster") or "")
     return {"imdb": imdb, "tipo": "serie" if tipo == "series" else "filme", "nome": str(m["name"])[:200],
-            "ano": ano, "ano_ini": _ano_de(ano), "generos": list(dict.fromkeys(_genero_pt(g) for g in gens)),
+            "ano": ano, "ano_ini": _ano_de(ano), "lancado": _data_de(m.get("released")), "generos": list(dict.fromkeys(_genero_pt(g) for g in gens)),
             "classificacao": classif, "estimada": estimada, "origem": origem,
             "nota": nota if re.fullmatch(r"\d{1,2}(\.\d)?", nota) else "",
             "poster": poster if poster.startswith("https://") else "",
@@ -509,16 +526,31 @@ def _fontes_explorar(categoria: str, generos: list[str]) -> list[tuple[str, str 
     return fontes
 
 
-def explorar(categoria: str = "tudo", generos=None, classes=None, cursor=None) -> dict:
+def _intervalo_anos(anos) -> tuple[int, int]:
+    """[de, até] da interface -> (de, até), com os dois limites preenchidos."""
+    v = [a if isinstance(a, int) and 1900 <= a <= 2100 else None for a in (list(anos or []) + [None, None])[:2]]
+    de, ate = v[0] or 0, v[1] or 9999
+    return (de, ate) if de <= ate else (ate, de)
+
+
+def explorar(categoria: str = "tudo", generos=None, classes=None, cursor=None,
+             anos=None, lancamentos: bool = False) -> dict:
     """Títulos mais populares de um ou mais gêneros (qualquer um deles) e/ou classificações.
 
     classes: "L", "10" ... "18", e "?" para os sem classificação conhecida.
+    anos: [de, até], qualquer um dos dois pode ser None.
+    lancamentos: só o que estreou nos últimos 12 meses.
     cursor: o "cursor" da resposta anterior, para continuar a lista (None = do começo).
     Devolve {"titulos": [...], "cursor": {...} ou None no fim, "erro": texto ou None}."""
     categoria = categoria if categoria in ("tudo", "filme", "serie", "anime") else "tudo"
     generos = [g for g in (generos or []) if isinstance(g, str)][:12]
     classes = {c for c in (classes or []) if c in CLASSES or c == "?"}
     fontes = _fontes_explorar(categoria, generos)
+    de, ate = _intervalo_anos(anos)
+    por_ano = (de, ate) != (0, 9999)
+    hoje = date.today()
+    estreia_min, estreia_max = (hoje - timedelta(days=DIAS_LANCAMENTO)).isoformat(), hoje.isoformat()
+    rodadas = EXP_RODADAS_PERIODO if por_ano or lancamentos else EXP_RODADAS
     cursor = cursor if isinstance(cursor, dict) else {}
     pos: dict[str, int | None] = {}
     for tipo, gen in fontes:
@@ -530,27 +562,39 @@ def explorar(categoria: str = "tudo", generos=None, classes=None, cursor=None) -
     def passa(t: dict) -> bool:
         if categoria == "anime" and not (t["anime"] and (not generos or set(generos) & set(t["generos"]))):
             return False
+        if por_ano and not (t["ano_ini"] and de <= t["ano_ini"] <= ate):
+            return False
+        if lancamentos and not estreia_min <= t["lancado"] <= estreia_max:
+            return False
         return not classes or (t["classificacao"] or "?") in classes
 
     titulos, vistos, erro, falharam = [], set(), None, set()
     inicio = time.time()
     pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="explorar")
     try:
-        for _ in range(EXP_RODADAS):
+        for _ in range(rodadas):
             ativas = [k for k, p in pos.items() if p is not None and k not in falharam]
-            if not ativas or len(titulos) >= EXP_ALVO or time.time() - inicio > EXP_PRAZO:
+            gasto = time.time() - inicio
+            if not ativas or len(titulos) >= EXP_ALVO or gasto > EXP_PRAZO or (titulos and gasto > EXP_PRAZO_PARCIAL):
                 break
-            futuros = {k: pool.submit(_catalogo, *alvo[k], pos[k]) for k in ativas}
+            # páginas têm 50 títulos: dá para pedir as seguintes sem esperar a anterior
+            n = max(1, EXP_PARALELO // len(ativas)) if por_ano or lancamentos else 1
+            futuros = {k: [pool.submit(_catalogo, *alvo[k], pos[k] + 50 * i) for i in range(n)] for k in ativas}
             paginas = []
-            for k, f in futuros.items():
-                try:
-                    itens, prox = f.result(timeout=max(1.0, EXP_PRAZO + 2 - (time.time() - inicio)))
-                except Exception as e:  # noqa: BLE001 - fica para o próximo pedido
-                    falharam.add(k)
-                    erro = erro or busca._msg_erro(e)
-                    continue
+            for k, lote in futuros.items():
+                itens = []
+                for f in lote:
+                    try:
+                        pagina, prox = f.result(timeout=max(1.0, EXP_PRAZO + 2 - (time.time() - inicio)))
+                    except Exception as e:  # noqa: BLE001 - fica para o próximo pedido
+                        falharam.add(k)
+                        erro = erro or busca._msg_erro(e)
+                        break
+                    itens += pagina
+                    pos[k] = prox
+                    if prox is None:    # fim do catálogo
+                        break
                 paginas.append(itens)
-                pos[k] = prox
             # intercala os catálogos: o 1º de cada um, depois o 2º de cada um...
             for linha in zip_longest(*paginas):
                 for t in linha:
@@ -586,9 +630,14 @@ def _main():
         args = sys.argv[2:]
         cat = args.pop(0) if args and args[0] in ("tudo", "filme", "serie", "anime") else "tudo"
         classes = [a.upper() for a in args if a.upper() in CLASSES or a == "?"]
-        generos = [a for a in args if a.upper() not in CLASSES and a != "?"]
+        anos, lancamentos = None, "lancamentos" in args
+        for a in args:
+            if m := re.fullmatch(r"((?:19|20)\d\d)(?:-((?:19|20)\d\d))?", a):
+                anos = [int(m.group(1)), int(m.group(2) or m.group(1))]
+        generos = [a for a in args if a.upper() not in CLASSES and a not in ("?", "lancamentos")
+                   and not a[:1].isdigit()]
         t0 = time.time()
-        r = explorar(cat, generos, classes)
+        r = explorar(cat, generos, classes, anos=anos, lancamentos=lancamentos)
         print(f"{len(r['titulos'])} títulos, {time.time() - t0:.1f} s, cursor: {r['cursor']}, erro: {r['erro']}")
         for t in r["titulos"]:
             c = (t["classificacao"] or "-") + ("*" if t["estimada"] else "")

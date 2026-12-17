@@ -370,7 +370,10 @@ dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
 .w-melhor { color: var(--faint); }
 #wLista.recarregando { opacity: .55; transition: opacity .2s; }
 .w-spin.mini { width: 14px; height: 14px; border-width: 2px; margin: 0; }
-/* gênero e classificação indicativa (segunda linha de filtros) */
+/* gênero, classificação, ano e lançamentos (segunda linha de filtros) */
+.w-ano { height: 26px; padding: 0 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.w-ano.on { border-color: var(--accent); color: var(--accent); }
+.w-ano option { background: var(--panel); color: var(--text); }
 .w-filtros2[hidden] { display: none; }
 .w-filtros:has(+ .w-filtros2:not([hidden])) { border-bottom: 0; padding-bottom: 2px; }
 .w-rot { font-size: 12px; font-weight: 600; color: var(--faint); }
@@ -608,6 +611,12 @@ dialog::backdrop { background: rgba(5,8,15,.55); backdrop-filter: blur(3px); }
       <button class="w-ci c-16" data-c="16">16</button><button class="w-ci c-18" data-c="18">18</button>
       <button class="chip" data-c="?" title="Títulos sem classificação conhecida (a maioria das séries e animes)">Sem classificação</button>
     </div>
+    <span class="sep"></span>
+    <span class="w-rot" title="Ano de lançamento (para séries, o da primeira temporada)">Ano</span>
+    <select class="w-ano" id="wAnoDe" aria-label="Ano inicial"></select>
+    <span class="w-rot">até</span>
+    <select class="w-ano" id="wAnoAte" aria-label="Ano final"></select>
+    <button class="chip" id="wLanc" title="Só o que estreou nos últimos 12 meses (para séries, a primeira temporada)">Lançamentos</button>
     <span class="w-meta-st" id="wMetaSt"></span>
   </div>
   <div class="w-status" id="wStatus"></div>
@@ -1739,7 +1748,9 @@ const W = { cat: "tudo", termo: "", res: null, carregando: false, seq: 0, porHas
   // gênero e classificação de cada obra (metadados.py): obra_id -> info, ou null se o catálogo não tem
   meta: new Map(), metaPedidas: new Set(), metaPend: 0, metaErro: false,
   generos: new Set(), idades: new Set(),
-  // lista de títulos quando há gênero/classificação escolhidos e nenhuma busca digitada
+  anoDe: 0, anoAte: 0, lanc: false,   // 0 = qualquer ano
+  anos: new Map(),       // obra_id -> ano tirado do nome do torrent
+  // lista de títulos quando há algum desses filtros escolhido e nenhuma busca digitada
   exp: { chave: "" }, generosCat: null,
   voltar: null };        // filtros da lista de títulos, guardados ao buscar um deles
 
@@ -1781,6 +1792,7 @@ async function buscarOnline(auto = false) {
   W.carregando = false;
   W.res = r || null;
   W.porHash = new Map((r ? r.resultados : []).map(x => [x.hash, x]));
+  W.anos = new Map(((r && r.obras) || []).map(o => [o.id, o.ano]));
   if (nova) { W.abertos.clear(); $("#wLista").scrollTop = 0; }
   renderBusca();
   if (r && !r.falhou) carregarMeta(r);
@@ -1848,6 +1860,20 @@ $("#wIdades").onclick = e => {
   const c = b.dataset.c; W.idades.has(c) ? W.idades.delete(c) : W.idades.add(c);
   renderBusca();
 };
+const ANO_ATUAL = new Date().getFullYear();
+for (const [id, rotulo] of [["#wAnoDe", "início"], ["#wAnoAte", "hoje"]])
+  $(id).innerHTML = `<option value="0">${rotulo}</option>`
+    + Array.from({ length: ANO_ATUAL - 1919 }, (_, i) => `<option>${ANO_ATUAL - i}</option>`).join("");
+// ano e "Lançamentos" se excluem: escolher um desliga o outro
+function mudarAno(campo, valor) {
+  W[campo] = +valor;
+  if (W.anoDe && W.anoAte && W.anoDe > W.anoAte) W[campo === "anoDe" ? "anoAte" : "anoDe"] = W[campo];
+  if (W[campo]) W.lanc = false;
+  renderBusca();
+}
+$("#wAnoDe").onchange = e => mudarAno("anoDe", e.target.value);
+$("#wAnoAte").onchange = e => mudarAno("anoAte", e.target.value);
+$("#wLanc").onclick = () => { W.lanc = !W.lanc; if (W.lanc) W.anoDe = W.anoAte = 0; renderBusca(); };
 $("#wCols").onclick = e => {
   const s = e.target.closest("[data-s]"); if (!s) return;
   const c = s.dataset.s;
@@ -1870,11 +1896,25 @@ const CI_DESC = { L: "Livre para todos os públicos", 10: "Não recomendado para
   16: "Não recomendado para menores de 16 anos", 18: "Não recomendado para menores de 18 anos" };
 const infoObra = x => usaMeta() ? W.meta.get(x.grupo.obra_id) : null;
 
+const temPeriodo = () => !!(W.anoDe || W.anoAte || W.lanc);
+const temFiltroMeta = () => W.generos.size > 0 || W.idades.size > 0 || temPeriodo();
+// estreia entre hoje e um ano atrás (datas "AAAA-MM-DD")
+function ehLancamento(data) {
+  if (!data) return false;
+  const dias = (Date.now() - Date.parse(data)) / 86400000;
+  return dias >= 0 && dias <= 366;
+}
+
 // títulos sem a informação somem quando o filtro correspondente está ligado
 // (a classificação "?" = "Sem classificação" os traz de volta)
 function passaMeta(x) {
-  if (!usaMeta() || (!W.generos.size && !W.idades.size)) return true;
+  if (!usaMeta() || !temFiltroMeta()) return true;
   const i = W.meta.get(x.grupo.obra_id);
+  if (W.anoDe || W.anoAte) {   // o ano do catálogo; enquanto não chega, o do nome do torrent
+    const ano = (i && i.ano) || W.anos.get(x.grupo.obra_id);
+    if (!ano || (W.anoDe && ano < W.anoDe) || (W.anoAte && ano > W.anoAte)) return false;
+  }
+  if (W.lanc && !ehLancamento(i && i.lancado)) return false;
   if (W.generos.size && !(i && i.generos.some(g => W.generos.has(g)))) return false;
   return !W.idades.size || W.idades.has((i && i.classificacao) || "?");
 }
@@ -1940,6 +1980,8 @@ function renderFiltrosMeta() {
     if (CI_DESC[b.dataset.c]) b.title = CI_DESC[b.dataset.c];
   });
   if ($("#wGenPop").classList.contains("show")) renderGenPop();
+  for (const [id, v] of [["#wAnoDe", W.anoDe], ["#wAnoAte", W.anoAte]]) { $(id).value = v; $(id).classList.toggle("on", !!v); }
+  $("#wLanc").classList.toggle("on", W.lanc);
   if (!W.res) { $("#wMetaSt").innerHTML = ""; return; }
 
   const ids = new Set(W.res.resultados.map(x => x.grupo.obra_id));
@@ -2094,13 +2136,14 @@ function htmlAgrupado(entradas, naLista) {
   return h.join("");
 }
 
-// ---------- lista de títulos: gênero/classificação escolhidos, sem busca digitada ----------
+// ---------- lista de títulos: filtros escolhidos, sem busca digitada ----------
 const NOME_CAT = { tudo: ["título", "títulos", "Nenhum título encontrado"], filme: ["filme", "filmes", "Nenhum filme encontrado"],
   serie: ["série", "séries", "Nenhuma série encontrada"], anime: ["anime", "animes", "Nenhum anime encontrado"] };
 const ORDEM_CI = ["L", "10", "12", "14", "16", "18", "?"];
 const modoExplorar = () => !W.res && !W.carregando && !$("#wq").value.trim() && CAT_COM_META.includes(W.cat)
-  && (W.generos.size > 0 || W.idades.size > 0);
-const chaveExp = () => [W.cat, [...W.generos].sort().join(","), ORDEM_CI.filter(c => W.idades.has(c)).join(",")].join("|");
+  && temFiltroMeta();
+const chaveExp = () => [W.cat, [...W.generos].sort().join(","), ORDEM_CI.filter(c => W.idades.has(c)).join(","),
+  W.anoDe, W.anoAte, W.lanc].join("|");
 const listaOu = l => l.length > 1 ? `${l.slice(0, -1).join(", ")} ou ${l[l.length - 1]}` : l[0] || "";
 
 // "Ação ou Suspense · classificação 16 ou 18"
@@ -2110,6 +2153,10 @@ function descreverFiltros() {
   const cs = ORDEM_CI.filter(c => W.idades.has(c) && c !== "?").map(c => c === "L" ? "Livre" : c);
   if (cs.length) p.push(`classificação ${listaOu(W.idades.has("?") ? [...cs, "desconhecida"] : cs)}`);
   else if (W.idades.has("?")) p.push("sem classificação");
+  if (W.lanc) p.push("lançamentos dos últimos 12 meses");
+  else if (W.anoDe && W.anoAte) p.push(W.anoDe === W.anoAte ? `de ${W.anoDe}` : `de ${W.anoDe} a ${W.anoAte}`);
+  else if (W.anoDe) p.push(`a partir de ${W.anoDe}`);
+  else if (W.anoAte) p.push(`até ${W.anoAte}`);
   return p.join(" · ");
 }
 
@@ -2118,6 +2165,7 @@ function garantirExplorar() {
   const k = chaveExp();
   if (W.exp.chave === k) return;
   W.exp = { chave: k, args: [W.cat, [...W.generos], ORDEM_CI.filter(c => W.idades.has(c))],
+            periodo: [[W.anoDe || null, W.anoAte || null], W.lanc],
             itens: [], vistos: new Set(), cursor: null, carregando: false, erro: "", fim: false, tentativas: 0 };
   $("#wLista").scrollTop = 0;
   carregarExplorar();
@@ -2127,7 +2175,7 @@ async function carregarExplorar() {
   const e = W.exp;
   if (e.carregando || e.fim) return;
   e.carregando = true; e.erro = "";
-  const r = await chamarSilencioso("explorar_online", ...e.args, e.cursor);
+  const r = await chamarSilencioso("explorar_online", ...e.args, e.cursor, ...e.periodo);
   if (W.exp !== e) return;          // filtros mudaram enquanto carregava
   e.carregando = false;
   let novos = 0;
@@ -2176,7 +2224,7 @@ function renderExplorar() {
     msg = `<div class="big">${icon("search")}</div><h3>${nenhum}</h3>
     <p>${semCISerie
       ? "As fontes abertas quase não têm a classificação indicativa de séries e animes. Escolha “Sem classificação” para vê-los."
-      : `Nada entre os mais populares com ${esc(descreverFiltros())}. Tente outro gênero ou classificação.`}</p>
+      : `Nada entre os mais populares com ${esc(descreverFiltros())}. Tente mudar os filtros.`}</p>
     ${e.fim || semCISerie ? "" : `<div class="empty-btns"><button class="btn" data-exp="mais">Procurar mais adiante</button></div>`}`;
   }
 
@@ -2196,8 +2244,9 @@ function renderExplorar() {
 // clicar num título: busca os torrents dele (os filtros de gênero/classificação ficam guardados para voltar)
 function buscarTitulo(t) {
   W.voltar = { cat: W.cat, generos: [...W.generos], idades: [...W.idades], rolagem: $("#wLista").scrollTop,
+               anoDe: W.anoDe, anoAte: W.anoAte, lanc: W.lanc,
                descricao: descreverFiltros() };
-  W.generos.clear(); W.idades.clear();
+  W.generos.clear(); W.idades.clear(); W.anoDe = W.anoAte = 0; W.lanc = false;
   $("#wGenPop").classList.remove("show");
   definirCat(t.anime ? "anime" : t.tipo);
   // filme: título + ano separa os de mesmo nome ("Duna 1984" e "Duna 2021"). Anime: a parte antes dos dois-pontos
@@ -2215,6 +2264,7 @@ function voltarExplorar() {
   limparBusca();
   $("#wq").value = "";
   W.generos = new Set(v.generos); W.idades = new Set(v.idades); definirCat(v.cat);
+  W.anoDe = v.anoDe; W.anoAte = v.anoAte; W.lanc = v.lanc;
   renderBusca();                       // mesma chave: a lista guardada volta sem consultar de novo
   $("#wLista").scrollTop = v.rolagem;
 }
@@ -2266,7 +2316,7 @@ function renderBusca() {
   else if (!r) msg = `<div class="big">${icon("globe")}</div><h3>Encontre torrents na internet</h3>
     <p>Digite o nome de um filme, série, anime, música ou programa: os resultados aparecem enquanto você digita.
       O TurboTorrent pesquisa em vários sites ao mesmo tempo e junta as versões do mesmo filme ou episódio.</p>
-    ${CAT_COM_META.includes(W.cat) ? `<p>Ou escolha um <b>gênero</b> ou uma <b>classificação</b> logo acima para ver uma lista
+    ${CAT_COM_META.includes(W.cat) ? `<p>Ou escolha <b>Lançamentos</b>, um <b>ano</b>, um <b>gênero</b> ou uma <b>classificação</b> logo acima para ver uma lista
       de ${(NOME_CAT[W.cat] || NOME_CAT.tudo)[1].replace("títulos", "filmes e séries")} populares.</p>` : ""}
     <p class="w-dica">Dica: o título original (em inglês) costuma trazer mais resultados. Para versões em português,
       acrescente “dublado” à busca ou use o filtro Português.</p>`;
@@ -2275,8 +2325,8 @@ function renderBusca() {
   else if (!r.resultados.length) msg = `<div class="big">${icon("search")}</div><h3>Nada encontrado para “${esc(r.termo)}”</h3>
     <p>Confira a ortografia, use menos palavras, tente o título original em inglês ou a categoria “Tudo”.</p>`;
   else if (!itens.length) msg = `<div class="big">${icon("search")}</div><h3>Nenhum resultado com esses filtros</h3>
-    <p>Os ${r.resultados.length} resultados encontrados foram escondidos pelos filtros de qualidade, idioma, seeds, gênero ou classificação.
-      ${W.generos.size || W.idades.size ? "Títulos sem gênero ou classificação conhecida também ficam ocultos por esses dois filtros." : ""}</p>`;
+    <p>Os ${r.resultados.length} resultados encontrados foram escondidos pelos filtros de qualidade, idioma, seeds, gênero, classificação, ano ou lançamento.
+      ${temFiltroMeta() ? "Títulos sem a informação pedida pelo filtro também ficam ocultos." : ""}</p>`;
 
   const vazio = $("#wVazio"), lista = $("#wLista");
   vazio.innerHTML = msg;
